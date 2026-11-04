@@ -1,0 +1,93 @@
+{
+  "errors": [],
+  "views": [
+    {
+      "view": "lake",
+      "phase": "idle",
+      "waitMs": 0,
+      "records": [],
+      "position": [
+        18,
+        0.5769636945314404,
+        -60
+      ],
+      "target": [
+        18,
+        0.1,
+        -48
+      ],
+      "validTarget": true,
+      "emote": null,
+      "drawCalls": 286,
+      "triangles": 2670044,
+      "buildings": 123,
+      "meanFrameMs": 30.25666666676601
+    },
+    {
+      "view": "village",
+      "phase": "idle",
+      "waitMs": 0,
+      "records": [],
+      "position": [
+        -8,
+        0.7125472640990983,
+        10
+      ],
+      "target": [
+        -8.000000000000002,
+        0.1,
+        -2
+      ],
+      "validTarget": true,
+      "emote": null,
+      "drawCalls": 170,
+      "triangles": 2676282,
+      "buildings": 123,
+      "meanFrameMs": 26.863333333532015
+    },
+    {
+      "view": "street",
+      "phase": "idle",
+      "waitMs": 0,
+      "records": [],
+      "position": [
+        36,
+        16.40798852480376,
+        -113
+      ],
+      "target": [
+        24,
+        0.1,
+        -113
+      ],
+      "validTarget": false,
+      "emote": null,
+      "drawCalls": 143,
+      "triangles": 2603078,
+      "buildings": 123,
+      "meanFrameMs": 42.89666666686535
+    },
+    {
+      "view": "resort",
+      "phase": "idle",
+      "waitMs": 0,
+      "records": [],
+      "position": [
+        -6,
+        0.254049965133,
+        -62
+      ],
+      "target": [
+        -6.000000000000002,
+        0.1,
+        -74
+      ],
+      "validTarget": false,
+      "emote": null,
+      "drawCalls": 80,
+      "triangles": 2661052,
+      "buildings": 123,
+      "meanFrameMs": 24.59666666686535
+    }
+  ]
+}

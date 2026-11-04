@@ -1,0 +1,7 @@
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+const cache=new Map<string,T.Texture>();
+export function assetTexture(file:string,repeat=1,color=true){const key=file+repeat+color;let t=cache.get(key);if(!t){t=new T.TextureLoader().load('/assets/'+file);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.setScalar(repeat);t.anisotropy=8;if(color)t.colorSpace=T.SRGBColorSpace;cache.set(key,t);}return t;}
+export function seeded(seed=419){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296;};}
+/** Combine static architectural pieces by shared material to keep the village inexpensive to draw. */
+export function batchStatic(group:T.Group){group.updateMatrixWorld(true);const batches=new Map<T.Material,T.BufferGeometry[]>();group.traverse(o=>{if(!(o instanceof T.Mesh)||Array.isArray(o.material))return;const g=o.geometry.clone().applyMatrix4(o.matrixWorld);if(!g.attributes.uv)g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));const non=g.index?g.toNonIndexed():g;const list=batches.get(o.material)||[];list.push(non);batches.set(o.material,list);});const result=new T.Group();for(const [material,parts] of batches){const g=mergeGeometries(parts);const m=new T.Mesh(g,material);m.castShadow=!material.transparent;m.receiveShadow=!material.transparent;result.add(m);parts.forEach(p=>p.dispose());}group.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});return result;}

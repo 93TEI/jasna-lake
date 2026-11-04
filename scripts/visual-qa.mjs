@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';
+import {chromium} from '@playwright/test';
+import {mkdir,writeFile} from 'node:fs/promises';
+const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--use-angle=metal']});
+await mkdir('docs/screenshots/upgrade',{recursive:true});const report={errors:[],views:[]};
+try{for(const view of ['lake','village','street','resort']){const p=await browser.newPage({viewport:{width:1600,height:1000}});p.on('pageerror',e=>report.errors.push(e.message));p.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});await p.goto('http://localhost:5173/?view='+view);await p.locator('#loading.done').waitFor({timeout:60000});await p.waitForTimeout(2200);const stats=await p.evaluate(async()=>{const times=[];let before=performance.now();for(let i=0;i<30;i++){await new Promise(requestAnimationFrame);const n=performance.now();times.push(n-before);before=n;}return{...window.__jasna,meanFrameMs:times.reduce((a,b)=>a+b,0)/times.length}});report.views.push({view,...stats});await p.screenshot({path:`docs/screenshots/upgrade/${view}.png`});console.log(view,JSON.stringify(stats));await p.close();}assert.deepEqual(report.errors,[]);}finally{await writeFile('docs/visual-qa.json',JSON.stringify(report,null,2));await browser.close();}

@@ -1,0 +1,151 @@
+import './style.css';
+import * as T from 'three';
+import { buildWorld, obstacles } from './world/scene';
+import { bridgeHeight } from './world/roads';
+import { terrainHeight } from './world/terrain';
+import settlement from './world/settlement.json';
+import { Avatar } from './world/avatar';
+import { buildingAt, canWalk, isWater, onPier, shoreline } from './world/geography';
+import { Fishing, RARITIES, RARITY_INFO, rarityForWait, type CatchRecord } from './core/fishing';
+import { loadRecords, saveRecords } from './core/storage';
+
+const icons: Record<string,string> = {
+ mountain:'<path d="m2 17 7-11 4 6 3-4 6 9M6 11l3 2 3-2"/>',
+ book:'<path d="M12 5v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2Z"/>',
+ sound:'<path d="m11 5-5 4H3v6h3l5 4ZM15 8q5 4 0 8m3-11q8 7 0 14"/>',
+ mute:'<path d="m11 5-5 4H3v6h3l5 4ZM16 9l5 6m0-6-5 6"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4m0 3v.1"/>',
+ rod:'<path d="m4 21 9-16q1-2 3-1c2 1 3 4 3 6v6q0 4-3 3l-1-2m-9-3 3 2M13 5l2-2"/>',
+ wave:'<path d="M8 13 5 8q-1-2 1-2l4 5-3-7q0-2 2-1l4 7-1-7q1-2 2 0l2 7 1-5q2-1 2 1v9q0 6-6 6-4 0-6-4l-4-4q0-2 2-1l3 2"/>',
+ fish:'<path d="M17 12c-5-8-12-7-15 0 3 7 10 8 15 0Zm0 0 5-5v10Z"/><circle cx="6" cy="11" r=".7"/><path d="m9 6 3-3 2 4m-5 10 3 3 2-4"/>',
+ close:'<path d="m6 6 12 12M18 6 6 18"/>',
+ leaf:'<path d="M20 3C7 2 2 8 6 15s14 4 14-12ZM5 20l9-11"/>',
+ reset:'<path d="M4 9a8 8 0 1 1 0 7m0-12v5h5"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',
+};
+const icon=(name:string,cls='')=>`<svg viewBox="0 0 24 24" aria-hidden="true" class="${cls}">${icons[name]}</svg>`;
+const app=document.querySelector<HTMLDivElement>('#app')!;
+app.innerHTML=`
+<canvas id="world" tabindex="0" aria-label="야스나 호수 3D 세계. WASD 또는 방향키로 이동, 드래그로 시점 회전, F로 낚시"></canvas><div class="vignette"></div>
+<div class="hud">
+  <header class="brand"><div class="eyebrow">${icon('mountain')} KRANJSKA GORA · SLOVENIA</div><h1>JASNA</h1><p>호수에 머무는 시간</p></header>
+  <div class="place"><span class="dot"></span> 북쪽 호숫가 <span style="opacity:.5"> / </span> 나만의 산책</div>
+  <nav class="top-actions" aria-label="메뉴"><button id="journal" class="glass journal-button">${icon('book')}<span>물고기 도감</span><span id="catch-count">0</span></button><button id="sound" class="glass round" aria-label="자연 소리 켜기" title="자연 소리 켜기">${icon('mute')}</button><button id="help" class="glass round" aria-label="조작 방법" title="조작 방법">${icon('help')}</button></nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="location-note"><strong>고요함을 낚는 곳</strong>46°28′ N &nbsp; 13°47′ E<br>Jezero Jasna · Julian Alps</div>
+  <div id="fishing-card" class="glass fishing-card" hidden></div>
+  <div class="controls"><div id="status" class="status" role="status" aria-live="polite"></div><div class="action-tray glass"><button id="cast" class="cast">${icon('rod')}<span>낚싯대 던지기</span><kbd>F</kbd></button><button id="greet" class="emote" title="손 흔들어 인사하기">${icon('wave')}<span>인사</span></button><button id="show" class="emote" disabled title="먼저 낚시로 포획 기록을 남겨 주세요" aria-describedby="show-hint">${icon('fish')}<span>자랑</span></button></div><div class="help-line"><span class="desktop-hint"><kbd>W A S D</kbd> 이동 &nbsp; · &nbsp; </span>화면 드래그로 둘러보기 <span class="desktop-hint"> &nbsp; · &nbsp; 스크롤로 거리 조절</span></div><span id="show-hint">처음 포획한 뒤 자랑할 수 있어요.</span></div>
+  <div id="joystick" class="joystick" role="group" aria-label="터치 이동 조이스틱"><i></i><span>움직이기</span></div>
+  <select id="viewpoint" aria-label="전망 장소 이동"><option value="lake">북쪽 호숫가</option><option value="village">마을 바라보기</option><option value="street">마을 산책길</option><option value="resort">리조트 앞</option></select><button id="reset-view" class="view-button">${icon('reset')} 시점 정면으로</button>
+  <div class="mini-map"><span class="north">N ↑</span><canvas id="map" width="240" height="212" aria-label="두 호수와 현재 위치"></canvas><p>JEZERO JASNA</p></div>
+</div>
+<dialog id="journal-modal" class="modal" aria-labelledby="journal-title"><div class="modal-inner"><div class="modal-head"><div><div class="eyebrow">THE LAKE JOURNAL</div><h2 id="journal-title">물고기 도감</h2></div><button class="close" aria-label="도감 닫기">${icon('close')}</button></div><p class="intro">이 호수에서 만난 작은 순간들.<br>어종은 준비 중이에요. 지금은 임시 포획 토큰과 희귀도만 기록합니다.</p><div id="collection"></div><p class="modal-footer">기록은 이 브라우저에 저장됩니다. 최근 2,000개의 기록을 보관합니다.<br>일반 어종과 생태 정보는 이후 업데이트에서 추가됩니다.</p></div></dialog>
+<dialog id="help-modal" class="modal" aria-labelledby="help-title"><div class="modal-inner"><div class="modal-head"><div><div class="eyebrow">A LITTLE GUIDE</div><h2 id="help-title">천천히, 호수 곁으로</h2></div><button class="close" aria-label="도움말 닫기">${icon('close')}</button></div><p class="intro">호숫가를 걷다가 마음에 드는 물가에서 낚싯대를 던져 보세요.</p><div class="keys"><b>WASD / 방향키</b><span>이동 · 모바일은 왼쪽 조이스틱</span><b>화면 드래그</b><span>시점 회전 · 스크롤로 확대/축소</span><b>F / 낚싯대 버튼</b><span>앞쪽 물 위로 던지기</span><b>물 클릭 / 탭</b><span>가까운 물에 원하는 지점으로 던지기</span><b>5–15초 기다리기</b><span>자동으로 건져 올려요. 오래 기다릴수록 더 희귀한 기록이 됩니다.</span><b>Esc / 취소</b><span>진행 중인 낚시 취소</span><b>인사 / 자랑</b><span>낚시 중에도 인사할 수 있어요. 자랑은 첫 포획 후 열립니다.</span></div><div class="divider"></div><p class="intro">실제 야스나 호수의 지도와 사진을 참고한 첫 번째 탐험판입니다. 호수·건물 배치·길은 지도 데이터, 산은 공개 고도 데이터를 사용했습니다. 리조트 외관과 숲·시설은 사진을 참고해 재구성한 근사입니다.</p><p class="modal-footer">로컬 1인 플레이 · 실제 접속자 없음<br><a href="https://kranjska-gora.si/en/attractions/jasna-lake" target="_blank" rel="noreferrer">사진·장소 참고: Kranjska Gora 관광청</a><br>호수·마을 지도: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors · ODbL</a><br>자연·건축 재질: <a href="https://polyhaven.com" target="_blank" rel="noreferrer">Poly Haven · CC0</a><br>지역 지형: GURS DMR1 · CC BY 4.0<br>배경산: Mapzen Terrain Tiles · Copernicus EU-DEM / USGS<br><a href="/data/ATTRIBUTION.md" target="_blank" rel="noreferrer">자료 출처·라이선스·정확도</a></p></div></dialog>
+<div id="loading" class="loading"><div><h2>JASNA</h2><p>호숫가로 가는 중…</p></div></div>`;
+const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
+let toastUntil=0;
+function toast(message:string){$('toast').textContent=message;$('toast').classList.add('visible');toastUntil=performance.now()+4000;}
+const store={getItem:(key:string)=>localStorage.getItem(key),setItem:(key:string,value:string)=>localStorage.setItem(key,value)};
+const loaded=loadRecords(store);let records:CatchRecord[]=loaded.records;
+let storageWarning=loaded.unavailable;
+const fishing=new Fishing();
+let renderer:T.WebGLRenderer;
+try{renderer=new T.WebGLRenderer({canvas:$<HTMLCanvasElement>('world'),antialias:true,powerPreference:'high-performance'});}catch{app.innerHTML='<div class="error"><h1>호수를 열 수 없어요</h1><p>이 브라우저에서 WebGL을 사용할 수 없습니다. 브라우저의 하드웨어 가속을 켜거나 최신 Chrome 또는 Safari에서 다시 열어 주세요.</p></div>';throw new Error('WebGL unavailable');}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,window.innerWidth<760?1.5:1.8));renderer.setSize(window.innerWidth,window.innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+const {scene,water,updateVegetation}=await buildWorld(renderer);
+const camera=new T.PerspectiveCamera(53,window.innerWidth/window.innerHeight,.1,50000);
+const avatar=new Avatar(scene);
+let yaw=0,pitch=.14,distance=11;
+const target=new T.Vector3(),castTarget=new T.Vector3();
+const bobber=new T.Mesh(new T.SphereGeometry(.11,12,8),new T.MeshStandardMaterial({color:'#d86342',emissive:'#7e2716',emissiveIntensity:.2}));bobber.visible=false;scene.add(bobber);
+const bobberTop=new T.Mesh(new T.SphereGeometry(.07,10,6),new T.MeshStandardMaterial({color:'#f8e6b9'}));bobberTop.position.y=.12;bobber.add(bobberTop);
+const lineGeometry=new T.BufferGeometry().setFromPoints(Array.from({length:25},()=>new T.Vector3()));
+const line=new T.Line(lineGeometry,new T.LineBasicMaterial({color:'#f4ebce',transparent:true,opacity:.72}));line.frustumCulled=false;line.visible=false;scene.add(line);
+const ring=new T.Mesh(new T.RingGeometry(.45,.49,48),new T.MeshBasicMaterial({color:'#eef1ce',transparent:true,opacity:.65,side:T.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.12;scene.add(ring);
+const ripples=Array.from({length:3},()=>{const r=new T.Mesh(new T.RingGeometry(.95,1,64),new T.MeshBasicMaterial({color:'#d4eee0',transparent:true,opacity:.3,side:T.DoubleSide,depthWrite:false}));r.rotation.x=-Math.PI/2;r.visible=false;scene.add(r);return r;});
+const canvas=$<HTMLCanvasElement>('world');const keys=new Set<string>();let moveX=0,moveY=0;
+let isDragging=false,dragX=0,dragY=0,dragDistance=0,pointerStart=0,activePointer:number|null=null;
+function modalOpen(){return !!document.querySelector('dialog[open]');}
+function defaultTarget(){const p=avatar.group.position;return target.set(p.x-Math.sin(yaw)*12,.1,p.z+Math.cos(yaw)*12);}
+function validTarget(v:T.Vector3){return isWater(v.x,v.z)&&Math.hypot(v.x-avatar.group.position.x,v.z-avatar.group.position.z)<20;}
+function cast(v=defaultTarget()){
+  if(modalOpen())return;
+  if(fishing.phase==='result'){fishing.reset();return;}
+  if(fishing.active)return;
+  if(!validTarget(v)){toast('가까운 물을 바라본 뒤 던져 주세요.');return;}
+  castTarget.copy(v);avatar.group.rotation.y=Math.atan2(v.x-avatar.group.position.x,v.z-avatar.group.position.z);
+  if(fishing.cast(true))keys.clear();
+}
+canvas.addEventListener('pointerdown',e=>{if(activePointer!==null)return;activePointer=e.pointerId;isDragging=true;dragX=e.clientX;dragY=e.clientY;dragDistance=0;pointerStart=performance.now();canvas.setPointerCapture(e.pointerId);canvas.focus();});
+canvas.addEventListener('pointermove',e=>{if(!isDragging||e.pointerId!==activePointer)return;const dx=e.clientX-dragX,dy=e.clientY-dragY;dragDistance+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.004;pitch=T.MathUtils.clamp(pitch+dy*.003,-.12,1.1);dragX=e.clientX;dragY=e.clientY;});
+canvas.addEventListener('pointerup',e=>{if(e.pointerId!==activePointer)return;isDragging=false;activePointer=null;if(dragDistance<7&&performance.now()-pointerStart<500){const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);const hit=new T.Vector3();if(ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),hit))cast(hit);}});
+canvas.addEventListener('pointercancel',()=>{isDragging=false;activePointer=null;});
+canvas.addEventListener('wheel',e=>{e.preventDefault();distance=T.MathUtils.clamp(distance+e.deltaY*.009,5,23);},{passive:false});
+window.addEventListener('keydown',e=>{if(modalOpen())return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','Escape'].includes(e.code))e.preventDefault();if(e.code==='KeyF'&&!e.repeat)cast();else if(e.code==='Escape'){if(!fishing.cancel())fishing.reset();}else keys.add(e.code);});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>{keys.clear();moveX=moveY=0;isDragging=false;activePointer=null;});
+const joystick=$('joystick');let joyId:number|null=null;
+function updateJoy(e:PointerEvent){const rect=joystick.getBoundingClientRect();const dx=e.clientX-rect.left-50,dy=e.clientY-rect.top-50,len=Math.hypot(dx,dy),s=Math.min(1,35/Math.max(1,len));moveX=dx*s/35;moveY=-dy*s/35;joystick.querySelector('i')!.style.transform=`translate(${dx*s}px,${dy*s}px)`;}
+joystick.addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;joystick.setPointerCapture(e.pointerId);updateJoy(e);});joystick.addEventListener('pointermove',e=>{if(joyId===e.pointerId)updateJoy(e);});
+function stopJoy(){joyId=null;moveX=moveY=0;joystick.querySelector('i')!.style.transform='';}
+joystick.addEventListener('pointerup',stopJoy);joystick.addEventListener('pointercancel',stopJoy);
+let currentView="lake";
+const viewpoints={lake:{x:18,z:-60,yaw:0},village:{x:-8,z:10,yaw:Math.PI},street:{x:36,z:-113,yaw:Math.PI*.5},resort:{x:-6,z:-62,yaw:Math.PI}};
+$<HTMLSelectElement>('viewpoint').onchange=()=>{const selector=$<HTMLSelectElement>('viewpoint');if(fishing.active){toast('낚시를 마치거나 취소한 뒤 이동해 주세요.');selector.value=currentView;return;}const v=viewpoints[selector.value as keyof typeof viewpoints];currentView=selector.value;fishing.reset();avatar.group.position.set(v.x,.37,v.z);yaw=v.yaw;avatar.group.rotation.y=-yaw;pitch=.14;distance=11;keys.clear();toast(selector.selectedOptions[0].text+'에 도착했어요.');};
+const requestedView=new URLSearchParams(location.search).get('view');if(requestedView&&requestedView in viewpoints){currentView=requestedView;const v=viewpoints[requestedView as keyof typeof viewpoints];avatar.group.position.set(v.x,.37,v.z);yaw=v.yaw;avatar.group.rotation.y=-yaw;$<HTMLSelectElement>('viewpoint').value=requestedView;}
+$('cast').onclick=()=>cast();$('reset-view').onclick=()=>{yaw=0;pitch=.14;distance=11;};
+$('greet').onclick=()=>{avatar.play('greet',performance.now());toast('안녕! 호수에서 만나요.');};
+$('show').onclick=()=>{const last=records.at(-1);if(!last)return;avatar.play('show',performance.now(),last.rarity);toast(`${RARITY_INFO[last.rarity].label} 임시 포획 토큰을 자랑하고 있어요!`);};
+function refreshCollection(){
+  $('show-hint').hidden=records.length>0;$('catch-count').textContent=String(records.length);$<HTMLButtonElement>('show').disabled=records.length===0;$('show').title=records.length?'마지막 포획 토큰 자랑하기':'먼저 낚시로 포획 기록을 남겨 주세요';
+  $('collection').innerHTML=`<div class="rarity-grid">${RARITIES.map(r=>`<div class="rarity-cell"><span class="count">${records.filter(c=>c.rarity===r).length}</span><small>${RARITY_INFO[r].label}</small><small class="range">${RARITY_INFO[r].range}</small></div>`).join('')}</div>${records.length?`<div class="section-label">최근 포획 기록 · ${records.length}</div><div class="records">${records.slice(-50).reverse().map(r=>`<div class="record"><span class="record-icon">${icon('fish')}</span><div class="record-text">임시 포획 토큰<small>${new Date(r.caughtAt).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${(r.waitMs/1000).toFixed(1)}초 기다림</small></div><span class="badge">${RARITY_INFO[r.rarity].label}</span></div>`).join('')}</div>`:`<div class="empty">${icon('fish')}<br>아직 비어 있는 첫 페이지.<br>호수에 낚싯대를 던져 첫 기록을 남겨 보세요.</div>`}`;
+}
+for(const [button,id] of [['journal','journal-modal'],['help','help-modal']]){const dialog=$<HTMLDialogElement>(id);$(button).onclick=()=>{keys.clear();stopJoy();refreshCollection();dialog.showModal();};dialog.querySelector<HTMLButtonElement>('.close')!.onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});dialog.addEventListener('close',()=>canvas.focus());}
+refreshCollection();
+function updatePhase(){
+  const phase=fishing.phase,card=$('fishing-card');card.hidden=phase==='idle';const castButton=$<HTMLButtonElement>('cast');castButton.disabled=fishing.active;castButton.querySelector('span')!.textContent=phase==='result'?'다시 호수로':fishing.active?'낚시 중…':'낚싯대 던지기';
+  if(phase==='casting')card.innerHTML='<div class="eyebrow">CASTING</div><h2>물 위에 작은 인사</h2><p>찌가 물에 닿으면 기다림이 시작돼요.</p><button class="cancel">낚시 취소</button>';
+  if(phase==='waiting')card.innerHTML='<div class="eyebrow">A MOMENT BY THE LAKE</div><h2>기다림도 여행의 일부</h2><p>물결을 바라보세요. 자동으로 건져 올려요.</p><div class="progress"><i></i></div><p><span id="wait-time">0.0</span>초 &nbsp; / &nbsp; 최대 15초</p><button class="cancel">낚시 취소</button>';
+  if(phase==='retrieving')card.innerHTML='<div class="eyebrow">SOMETHING FOUND YOU</div><h2>무언가 찾아왔어요!</h2><p>천천히 건져 올리는 중…</p><button class="cancel">낚시 취소</button>';
+  if(phase==='result'&&fishing.result){const r=fishing.result;const info=RARITY_INFO[r.rarity];card.innerHTML=`<div class="eyebrow">A LITTLE DISCOVERY</div>${icon('fish','catch-glyph')}<h2 style="color:${info.color}">${info.label} 포획</h2><p>임시 포획 토큰 · ${(r.waitMs/1000).toFixed(1)}초의 기다림<br>도감에 새로운 순간을 기록했어요.</p>`;avatar.play('show',performance.now(),r.rarity);}
+  const cancel=card.querySelector<HTMLButtonElement>('.cancel');if(cancel)cancel.onclick=()=>{fishing.cancel();toast('낚시를 취소했어요.');};
+}
+fishing.subscribe(e=>{if(e.type==='catch'&&e.record){if(!records.some(r=>r.id===e.record!.id)){records=[...records,e.record].slice(-2000);if(!saveRecords(store,records)){storageWarning=true;toast('저장 공간을 사용할 수 없어 이번 기록은 현재 세션에만 남아요.');}refreshCollection();}}updatePhase();});
+let audio:AudioContext|null=null,soundOn=false,audioGain:GainNode|null=null;
+$('sound').onclick=async()=>{
+  try{if(!audio){audio=new AudioContext();audioGain=audio.createGain();audioGain.gain.value=0;audioGain.connect(audio.destination);const buffer=audio.createBuffer(1,audio.sampleRate*8,audio.sampleRate);const data=buffer.getChannelData(0);let b=0;for(let i=0;i<data.length;i++){b=(b+(Math.random()*2-1)*.02)/1.02;data[i]=b*3;}const source=audio.createBufferSource();source.buffer=buffer;source.loop=true;const filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=600;source.connect(filter).connect(audioGain);source.start();}await audio.resume();soundOn=!soundOn;audioGain!.gain.setTargetAtTime(soundOn?.28:0,audio.currentTime,.8);$('sound').innerHTML=icon(soundOn?'sound':'mute');$('sound').classList.toggle('sound-on',soundOn);$('sound').setAttribute('aria-label',soundOn?'자연 소리 끄기':'자연 소리 켜기');}catch{toast('이 브라우저에서 소리를 재생할 수 없어요.');}
+};
+document.addEventListener('visibilitychange',()=>{keys.clear();stopJoy();if(!document.hidden){fishing.tick();if(soundOn)void audio?.resume();}else void audio?.suspend();});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+const map=$<HTMLCanvasElement>('map').getContext('2d')!;
+function drawMap(){map.clearRect(0,0,240,212);const scale=.53;const mx=(x:number)=>105+x*scale,mz=(z:number)=>128+z*scale;map.fillStyle='#d7c9a27a';for(const b of settlement.buildings){map.save();map.translate(mx(b.x),mz(b.z));map.rotate(-b.rotation);map.fillRect(-b.width*scale/2,-b.depth*scale/2,b.width*scale,b.depth*scale);map.restore();}map.strokeStyle='#ddd5b044';map.lineWidth=1;for(const r of settlement.roads){map.beginPath();r.points.forEach(([x,z],i)=>i?map.lineTo(mx(x),mz(z)):map.moveTo(mx(x),mz(z)));map.stroke();}map.fillStyle='#8fbdb1';map.strokeStyle='#c1c9a466';map.lineWidth=5;map.beginPath();shoreline.forEach(([x,z],i)=>{if(i===0)map.moveTo(mx(x),mz(z));else map.lineTo(mx(x),mz(z));});map.closePath();map.stroke();map.fill();const p=avatar.group.position;map.save();map.translate(mx(p.x),mz(p.z));map.rotate(yaw);map.fillStyle='#fff4cb';map.beginPath();map.moveTo(0,8);map.lineTo(-4,-4);map.lineTo(4,-4);map.closePath();map.fill();map.restore();}
+let last=performance.now(),frame=0,lastStatus='';const rodTip=new T.Vector3();
+function animate(){requestAnimationFrame(animate);const now=performance.now(),dt=Math.min((now-last)/1000,.05);last=now;if(document.hidden)return;fishing.tick();
+  let forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)+moveY;
+  let side=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+moveX;
+  const moving=!fishing.active&&!modalOpen()&&Math.hypot(forward,side)>.08;
+  if(moving){const len=Math.max(1,Math.hypot(forward,side));forward/=len;side/=len;const dx=(-Math.sin(yaw)*forward-Math.cos(yaw)*side)*dt*4.8,dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4.8;const p=avatar.group.position;const allowed=(x:number,z:number)=>canWalk(x,z)&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.3);if(allowed(p.x+dx,p.z))p.x+=dx;if(allowed(p.x,p.z+dz))p.z+=dz;avatar.group.rotation.y=Math.atan2(dx,dz);if(fishing.phase==='result')fishing.reset();}
+  const p=avatar.group.position;p.y=onPier(p.x,p.z)?.63:(bridgeHeight(p.x,p.z)??terrainHeight(p.x,p.z))-.04;avatar.animate(now,moving,fishing.phase);
+  const camTarget=new T.Vector3(p.x,p.y+2.6,p.z);let clearDistance=distance;for(let d=1.5;d<distance;d+=.35){if(buildingAt(p.x+Math.sin(yaw)*Math.cos(pitch)*d,p.z-Math.cos(yaw)*Math.cos(pitch)*d,.3)&&camTarget.y+Math.sin(pitch)*d<terrainHeight(p.x+Math.sin(yaw)*Math.cos(pitch)*d,p.z-Math.cos(yaw)*Math.cos(pitch)*d)+8){clearDistance=Math.max(1.5,d-.4);break;}}camera.position.set(p.x+Math.sin(yaw)*Math.cos(pitch)*clearDistance,camTarget.y+Math.sin(pitch)*clearDistance,p.z-Math.cos(yaw)*Math.cos(pitch)*clearDistance);camera.lookAt(camTarget);
+  water.material.uniforms.time.value+=dt*.45;updateVegetation(now/1000);
+  const candidate=defaultTarget(),valid=validTarget(candidate);ring.visible=fishing.phase==='idle'&&valid;ring.position.set(candidate.x,.12,candidate.z);ring.scale.setScalar(1+Math.sin(now*.002)*.08);
+  const status=fishing.phase==='idle'?(valid?'호수는 서두르지 않아요. 준비되면 던져 보세요.':'물가로 걸어가 가까운 물을 바라보세요.'):fishing.phase==='result'?'새로운 순간이 도감에 담겼어요.':'찌를 던진 자리에서 잠시 쉬어 가요.';
+  if(status!==lastStatus){$('status').innerHTML=icon('leaf')+status;lastStatus=status;}
+  const elapsed=Date.now()-fishing.startedAt;bobber.visible=line.visible=fishing.active;
+  if(fishing.active){avatar.tip.getWorldPosition(rodTip);let f=1;
+    if(fishing.phase==='casting'){f=Math.min(1,elapsed/fishing.config.castMs);bobber.position.lerpVectors(rodTip,castTarget,f);bobber.position.y+=Math.sin(f*Math.PI)*3;}
+    else if(fishing.phase==='retrieving'){f=T.MathUtils.clamp((Date.now()-fishing.landedAt-fishing.waitMs)/fishing.config.retrieveMs,0,1);bobber.position.lerpVectors(castTarget,rodTip,f);bobber.position.y+=Math.sin(f*Math.PI)*1.4;}
+    else bobber.position.copy(castTarget).setY(.16+Math.sin(now*.006)*.045);
+    if(fishing.phase==='retrieving'){avatar.token.visible=true;avatar.token.position.copy(avatar.group.worldToLocal(bobber.position.clone()));avatar.token.rotation.z=now*.008;avatar.token.traverse(o=>{if(o instanceof T.Mesh)(o.material as T.MeshStandardMaterial).color.set(RARITY_INFO[rarityForWait(fishing.waitMs)].color);});}
+    const pos=line.geometry.attributes.position;for(let i=0;i<25;i++){const t=i/24;pos.setXYZ(i,T.MathUtils.lerp(rodTip.x,bobber.position.x,t),T.MathUtils.lerp(rodTip.y,bobber.position.y,t)-Math.sin(t*Math.PI)*.35,T.MathUtils.lerp(rodTip.z,bobber.position.z,t));}pos.needsUpdate=true;
+  }
+  ripples.forEach((r,i)=>{r.visible=fishing.phase==='waiting';if(r.visible){const f=((now*.00045+i/3)%1);r.position.set(castTarget.x,.09+i*.005,castTarget.z);r.scale.setScalar(.2+f*1.8);(r.material as T.MeshBasicMaterial).opacity=(1-f)*.38;}});
+  if(fishing.phase==='waiting'){const elapsed=fishing.elapsedWait();const time=$('wait-time');if(time)time.textContent=(elapsed/1000).toFixed(1);const bar=document.querySelector<HTMLElement>('.progress i');if(bar)bar.style.transform=`scaleX(${elapsed/15000})`;}
+  if(now>toastUntil)$('toast').classList.remove('visible');
+  if(frame++%5===0){drawMap();const place=document.querySelector('.place')!;place.innerHTML=`<span class="dot"></span> ${p.z<-90?'야스나 마을':p.x>65?'호숫가 산책길':p.z>12?'남쪽 호숫가':'북쪽 호숫가'} <span style="opacity:.5"> / </span> 나만의 산책`;}renderer.render(scene,camera);
+  if(frame===1){$('loading').classList.add('done');if(loaded.recovered)toast('손상된 저장 기록을 복구했어요. 유효한 기록만 불러왔습니다.');else if(storageWarning)toast('저장을 사용할 수 없어 현재 세션에서만 기록됩니다.');}
+}
+animate();
+// Read-only development diagnostics for browser QA, excluded from the production build.
+if(import.meta.env.DEV)Object.defineProperty(window,'__jasna',{get:()=>({phase:fishing.phase,waitMs:fishing.waitMs,records:records.map(r=>({...r})),position:avatar.group.position.toArray(),target:defaultTarget().toArray(),validTarget:validTarget(defaultTarget()),emote:avatar.emote,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,buildings:settlement.buildings.length})});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('그래픽 연결이 끊겼어요. 페이지를 새로고침해 주세요.');});
