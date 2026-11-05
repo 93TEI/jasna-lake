@@ -1,0 +1,5 @@
+import {it,expect} from 'vitest';
+import {piers,pierAt,isWater,canWalk} from '../src/world/geography';
+import {walkingHeight} from '../src/world/walking';
+it('uses the rotated deck perimeter for walking and fishing rather than its axis-aligned box',()=>{for(const p of piers){const c=Math.cos(p.rotation),s=Math.sin(p.rotation),point=(x:number,z:number)=>({x:p.x+x*c+z*s,z:p.z-x*s+z*c});const inside=point(p.w*.45,p.d*.45),outside=point(p.w*.6,p.d*.6);expect(pierAt(inside.x,inside.z)?.id).toBe(p.id);expect(pierAt(outside.x,outside.z)?.id).not.toBe(p.id);expect(isWater(p.x,p.z)).toBe(false);expect(canWalk(p.x,p.z)).toBe(true);expect(walkingHeight(p.x,p.z)).toBe(p.height);}});
+it('adds the central platform with a documented estimated freeboard and land access',()=>{const p=piers.find(p=>p.id==='central-platform')!;expect(p.floating).toBe(true);expect(p.height).toBe(.22);const c=Math.cos(p.rotation),s=Math.sin(p.rotation);const back={x:p.x-p.d/2*s,z:p.z-p.d/2*c};expect(canWalk(back.x,back.z-.8)).toBe(true);for(let d=0;d<=p.d/2+1;d+=.05)expect(canWalk(p.x-d*s,p.z-d*c)).toBe(true);});

@@ -1,0 +1,93 @@
+{
+  "source": "GURS DOF025; same georeferenced request and image hash as shore-zones.json",
+  "crossCheck": "https://kranjska-gora.si/wp-content/uploads/2020/08/Jasna-Lake-photo-Bor-Benet-1-1024x683.jpg",
+  "crossCheckSha256": "3d0df7de677f3b279082e288f4cb5a09b3d49755fdc7e5128c8c0fbec6326cd7",
+  "captureDate": null,
+  "status": "manually traced approximate rectangles; deck heights and floating construction are estimates",
+  "piers": [
+    {
+      "id": "north-west",
+      "x": -35.948,
+      "z": -18.571,
+      "w": 13.519,
+      "d": 3.094,
+      "rotation": 0.1418788698688931,
+      "height": 0.63,
+      "floating": false,
+      "sourcePixels": [
+        [
+          246,
+          561
+        ],
+        [
+          330,
+          549
+        ],
+        [
+          334,
+          566
+        ],
+        [
+          250,
+          580
+        ]
+      ]
+    },
+    {
+      "id": "south-west",
+      "x": -18.86,
+      "z": 43.639,
+      "w": 10.613,
+      "d": 1.919,
+      "rotation": -0.13551032493513934,
+      "height": 0.63,
+      "floating": false,
+      "sourcePixels": [
+        [
+          365,
+          944
+        ],
+        [
+          431,
+          953
+        ],
+        [
+          429,
+          965
+        ],
+        [
+          364,
+          956
+        ]
+      ]
+    },
+    {
+      "id": "central-platform",
+      "x": 7.628,
+      "z": 18.508,
+      "w": 8.061,
+      "d": 7.515,
+      "rotation": 0.32171158670186745,
+      "height": 0.22,
+      "floating": true,
+      "sourcePixels": [
+        [
+          531,
+          783
+        ],
+        [
+          579,
+          767
+        ],
+        [
+          596,
+          810
+        ],
+        [
+          548,
+          827
+        ]
+      ]
+    }
+  ]
+}

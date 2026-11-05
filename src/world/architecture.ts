@@ -1,9 +1,12 @@
+import {createResortRoof,resortRoofWings} from './resort-roof';
+import type {Point} from './geography';
 import * as T from 'three';
-import { smoothRoad } from './roads';
+import { bridgeRoutes,bridgeDeckHeight,roadWidth } from './roads';
 import { roofTexture,plasterTexture,contactTexture } from './architectural-textures';
 import settlement from './settlement.json';
 import { assetTexture,batchStatic,seeded } from './environment';
 import { terrainHeight } from './terrain';
+import { detailedBuildingIds } from './geography';
 const plasterMap=plasterTexture(),roofMap=roofTexture();
 const contact=new T.MeshBasicMaterial({map:contactTexture(),transparent:true,opacity:.45,depthWrite:false});
 const white=new T.MeshStandardMaterial({color:'#eee9db',map:plasterMap,bumpMap:plasterMap,bumpScale:.025,roughness:.88});
@@ -50,9 +53,10 @@ function terrace(p:T.Object3D,w:number,d:number){
  for(let i=1;i<15;i++){const t=i/15;put(new T.SphereGeometry(.045,6,5),light,p,-w/2+.3+(w-.6)*t,3.1-Math.sin(t*Math.PI)*.45,-d/2);}
 }
 function chalet(b:typeof settlement.buildings[number],root:T.Group,index:number){
- const g=new T.Group();g.position.set(b.x,terrainHeight(b.x,b.z)+.04,b.z);g.rotation.y=b.rotation;root.add(g);
+ const g=new T.Group();g.position.set(b.x,Math.max(...b.points.map(([x,z])=>terrainHeight(x,z)))+.04,b.z);g.rotation.y=b.rotation;root.add(g);
  const resort=b.id==='1248219231',small=['garage','barn','roof'].includes(b.tags.building),cafe=!!b.tags.amenity;
  const w=b.width,d=b.depth,floors=small?1:resort?2:cafe?1:Math.min(3,Number(b.tags['building:levels']||2));const floor=1.95,h=small?1.9:floors*floor,rise=resort?3.2:Math.min(d*.6,2.5);
+ const foundationDepth=g.position.y-Math.min(...b.points.map(([x,z])=>terrainHeight(x,z)))+.2;box(g,stone,0,-foundationDepth/2,0,w,foundationDepth,d);
  const shadow=put(new T.PlaneGeometry(w+4,d+4),contact,g,0,.015,0);shadow.rotation.x=-Math.PI/2;box(g,stone,0,.23,0,w+.15,.46,d+.15);box(g,index%3===0?pale:index%3===1?white:plaster,0,h/2+.23,0,w,h,d);
  box(g,timber,0,h-.32,0,w+.02,.8,d+.025);roof(g,w+.85,d+.9,h+.23,rise,index%5===0?redRoof:roofMat);
  for(const x of [-w/2+.12,w/2-.12]){box(g,trim,x,h/2+.3,d/2+.03,.14,h,.16);box(g,trim,x,h/2+.3,-d/2-.03,.14,h,.16);}
@@ -75,15 +79,53 @@ function chalet(b:typeof settlement.buildings[number],root:T.Group,index:number)
  // Planter boxes with foliage and flowers add scale to residential balconies.
  if(!small&&!cafe)for(const x of [-w*.28,w*.28]){box(g,trim,x,.4,d/2+1.4,1.1,.45,.5);put(new T.IcosahedronGeometry(.38,1),flowers[index%2],g,x,.73,d/2+1.4);}
 }
-export function buildSettlement(scene:T.Scene){const root=new T.Group();settlement.buildings.forEach((b,i)=>{if(b.tags.building==='roof'||b.id==='1119175864')return;chalet(b,root,i);});scene.add(batchStatic(root));buildRoads(scene);return settlement.buildings.length;}
+/** Detailed shore buildings use the OSM perimeter, including recesses. Heights and facade spacing remain estimates. */
+function mappedShoreBuilding(b:typeof settlement.buildings[number],root:T.Group){
+ const resort=b.id==='1248219231',hotel=b.id==='1248219271';
+ const c=Math.cos(b.rotation),s=Math.sin(b.rotation);
+ const points=b.points.map(([x,z])=>new T.Vector2((x-b.x)*c-(z-b.z)*s,(x-b.x)*s+(z-b.z)*c));
+ const ground=b.points.map(([x,z])=>terrainHeight(x,z));
+ const base=Math.max(...ground)+.06,h=resort?3.9:hotel?5.85:2.2,rise=resort?3.2:hotel?2.4:1.4;
+ const g=new T.Group();g.position.set(b.x,base,b.z);g.rotation.y=b.rotation;root.add(g);
+ const outline=new T.Shape(points.map(p=>new T.Vector2(p.x,-p.y)));
+ const body=new T.ExtrudeGeometry(outline,{depth:resort?h-1.6:h,bevelEnabled:false});body.rotateX(-Math.PI/2);put(body,white,g);if(resort){const cladding=new T.ExtrudeGeometry(outline,{depth:1.6,bevelEnabled:false});cladding.rotateX(-Math.PI/2);put(cladding,timber,g,0,h-1.6,0);}
+ // A skirt follows each surveyed perimeter edge down to the terrain; the surrounding DEM stays intact.
+ const foundation:number[]=[];
+ for(let i=0;i<points.length;i++){const a=points[i],b2=points[(i+1)%points.length],ya=ground[i]-base-.15,yb=ground[(i+1)%points.length]-base-.15;
+ for(const v of [[a.x,ya,a.y],[b2.x,yb,b2.y],[a.x,.12,a.y],[a.x,.12,a.y],[b2.x,yb,b2.y],[b2.x,.12,b2.y]])foundation.push(...v);}
+ const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(foundation,3));fg.computeVertexNormals();const fm=stone.clone();fm.side=T.DoubleSide;put(fg,fm,g);
+ if(resort){
+  const roofGeometry=createResortRoof(b.points.map(p=>[p[0],p[1]] as Point),base+h,rise),roofMaterial=roofMat.clone(),wallMaterial=timber.clone();roofMaterial.side=wallMaterial.side=T.DoubleSide;
+  for(const geometry of roofGeometry.roofs)put(geometry,roofMaterial,root);put(roofGeometry.wall,wallMaterial,root);
+  for(const wing of resortRoofWings){const facade=new T.Group();facade.position.set(wing.front[0],base+h+.16,wing.front[1]);facade.rotation.y=Math.atan2(wing.front[0]-wing.back[0],wing.front[1]-wing.back[1]);root.add(facade);
+    const half=wing.frontWidth*.32,top=rise*.81;const shape=new T.Shape([new T.Vector2(-half,0),new T.Vector2(half,0),new T.Vector2(0,top)]);put(new T.ShapeGeometry(shape),glass,facade,0,0,.055);box(facade,trim,0,top/2,.09,.10,top,.12);box(facade,trim,0,.05,.09,half*2,.10,.12);
+    for(const sign of [-1,1]){const beam=box(facade,trim,sign*half/2,top/2,.09,Math.hypot(half,top),.10,.12);beam.rotation.z=sign<0?Math.atan2(top,half):-Math.atan2(top,half);}
+  }
+ }else{
+ // Split the perimeter at the ridge before triangulation, preserving concave footprints.
+ function clip(poly:T.Vector2[],positive:boolean){const out:T.Vector2[]=[];for(let i=0;i<poly.length;i++){const a=poly[i],b2=poly[(i+1)%poly.length],ia=positive?a.y>=0:a.y<=0,ib=positive?b2.y>=0:b2.y<=0;if(ia)out.push(a.clone());if(ia!==ib)out.push(a.clone().lerp(b2,a.y/(a.y-b2.y)));}return out;}
+ for(const positive of [false,true]){const polygon=clip(points,positive);if(polygon.length<3)continue;const shape=new T.Shape(polygon.map(p=>new T.Vector2(p.x,-p.y)));const roofGeo=new T.ShapeGeometry(shape);roofGeo.rotateX(-Math.PI/2);const pos=roofGeo.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,h+rise*Math.max(0,1-Math.abs(pos.getZ(i))/(b.depth/2)));roofGeo.computeVertexNormals();const rm=roofMat.clone();rm.side=T.DoubleSide;put(roofGeo,rm,g);}
+ // Close gable walls beneath the roof along the actual outline.
+ const wall:number[]=[];for(let i=0;i<points.length;i++){const a=points[i],b2=points[(i+1)%points.length];const split=[a];if(a.y*b2.y<0)split.push(a.clone().lerp(b2,a.y/(a.y-b2.y)));split.push(b2);for(let j=1;j<split.length;j++){const u=split[j-1],v=split[j],hu=h+rise*Math.max(0,1-Math.abs(u.y)/(b.depth/2)),hv=h+rise*Math.max(0,1-Math.abs(v.y)/(b.depth/2));for(const p of [[u.x,h,u.y],[v.x,h,v.y],[u.x,hu,u.y],[u.x,hu,u.y],[v.x,h,v.y],[v.x,hv,v.y]])wall.push(...p);}}
+ const wg=new T.BufferGeometry();wg.setAttribute('position',new T.Float32BufferAttribute(wall,3));wg.computeVertexNormals();const wm=timber.clone();wm.side=T.DoubleSide;put(wg,wm,g);
+ }
+ const signed=points.reduce((sum,p,i)=>sum+p.x*points[(i+1)%points.length].y-points[(i+1)%points.length].x*p.y,0);
+ for(let i=0;i<points.length;i++){const a=points[i],b2=points[(i+1)%points.length],length=a.distanceTo(b2);if(length<2.4)continue;const facade=new T.Group();facade.position.set((a.x+b2.x)/2,0,(a.y+b2.y)/2);facade.rotation.y=-Math.atan2(b2.y-a.y,b2.x-a.x)+(signed>0?Math.PI:0);g.add(facade);const cols=Math.max(1,Math.floor(length/2.8));for(let floor=0;floor<(resort?2:hotel?3:1);floor++)for(let j=0;j<cols;j++)windowFrame(facade,-length/2+(j+.5)*length/cols,1.02+floor*1.95,.05,Math.min(1.4,length/cols*.6),resort?1.5:1.1,resort&&floor===1&&facade.position.z>0);}
+ if(resort||b.tags.amenity){const deck=new T.Group(),depth=resort?7:3.2,width=resort?b.width: b.width*.9;deck.position.set(0,0,b.depth/2+depth/2+.2);g.add(deck);terrace(deck,width,depth);
+ // Supports and steps are construction approximations, not surveyed retaining works.
+ for(const x of [-width/2+.3,width/2-.3])for(const z of [-depth/2+.3,depth/2-.3]){const localZ=deck.position.z+z,wx=b.x+x*c+localZ*s,wz=b.z-x*s+localZ*c,bottom=terrainHeight(wx,wz)-base;box(deck,stone,x,(bottom+.1)/2,z,.3,Math.max(.1,.1-bottom),.3);}
+ const front=deck.position.z+depth/2,wx=b.x+front*s,wz=b.z+front*c,drop=Math.max(.1,base+.28-terrainHeight(wx,wz)),steps=Math.max(1,Math.ceil(drop/.16));for(let i=0;i<steps;i++){const top=.28-drop*(i+1)/steps;box(g,stone,0,top-.08,front+(i+.5)*.26,2.2,.16,.28);}}
+}
+export function buildSettlement(scene:T.Scene){const root=new T.Group();settlement.buildings.forEach((b,i)=>{if(b.tags.building==='roof'||b.id==='1119175864')return;if(detailedBuildingIds.has(b.id))mappedShoreBuilding(b,root);else chalet(b,root,i);});scene.add(batchStatic(root));buildRoads(scene);return settlement.buildings.length;}
 function buildRoads(scene:T.Scene){const root=new T.Group();
  // Only true mapped bridges are separate geometry. Ordinary roads are part of the ground material.
  const bridgeMaterial=new T.MeshStandardMaterial({color:'#525b59',roughness:.9});
- for(const r of settlement.roads){if(r.bridge!=='yes')continue;const points=smoothRoad(r.points as [number,number][]);if(points.length<2)continue;if(!points.some(p=>Math.abs(p[0])<290&&p[1]>-340&&p[1]<270))continue;
- const width=r.kind==='secondary'?4.6:1.35,start=points[0],end=points.at(-1)!;
- const h=Math.max(terrainHeight(...start),terrainHeight(...end))+.15;const vertices:number[]=[];
- for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1,nx=-dz/len*width/2,nz=dx/len*width/2;
- const q=[[a[0]+nx,h,a[1]+nz],[a[0]-nx,h,a[1]-nz],[b[0]+nx,h,b[1]+nz],[b[0]-nx,h,b[1]-nz]];for(const k of [0,2,1,1,2,3])vertices.push(...q[k]);}
+ for(const r of bridgeRoutes){const points=r.smoothed;if(points.length<2)continue;if(!points.some(p=>Math.abs(p[0])<290&&p[1]>-340&&p[1]<270))continue;
+ const width=roadWidth(r.kind);const vertices:number[]=[];
+ const edges=points.map((point,i)=>{const previous=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)],dx=next[0]-previous[0],dz=next[1]-previous[1],length=Math.hypot(dx,dz)||1,h=bridgeDeckHeight(r,i);return [[point[0]-dz/length*width/2,h,point[1]+dx/length*width/2],[point[0]+dz/length*width/2,h,point[1]-dx/length*width/2]];});
+ for(let i=1;i<points.length;i++){
+ const q=[edges[i-1][0],edges[i-1][1],edges[i][0],edges[i][1]];for(const k of [0,2,1,1,2,3])vertices.push(...q[k]);
+ }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();put(g,bridgeMaterial,root);
  }
  const rnd=seeded(23);for(const b of settlement.buildings){if(b.z>-70||b.tags.building==='garage'||rnd()>.24)continue;const pole=new T.Group();pole.position.set(b.x+b.width*.7,terrainHeight(b.x+b.width*.7,b.z+6),b.z+6);root.add(pole);put(new T.CylinderGeometry(.045,.08,3.6,7),black,pole,0,1.8,0);box(pole,black,0,3.6,0,.45,.12,.45);box(pole,light,0,3.49,0,.34,.1,.34);}

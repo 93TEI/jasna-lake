@@ -1,0 +1,186 @@
+{
+  "errors": [],
+  "checks": [
+    "Fitted orientation/FOV active; independent validation remains false",
+    "Original local photo SHA-256 matches, stored pixel observations load and export",
+    "Different image clears source-specific observations"
+  ],
+  "reference": {
+    "view": {
+      "id": "north",
+      "label": "북쪽 해안 → 남쪽 능선",
+      "position": [
+        0,
+        1.8,
+        -63
+      ],
+      "target": [
+        -190.18386572331653,
+        433.84728062714447,
+        3505.9165365025315
+      ],
+      "fov": 60.29036029228765,
+      "aspect": 1.4988290398126465,
+      "source": "https://kranjska-gora.si/wp-content/uploads/2020/08/F010464-jezero_jasna_tomo_jesenicnik_78-photo-l-1-1920x1281.jpg",
+      "captured": "촬영일 미상 · 여름 · URL 등록 2020/08",
+      "evidence": "두 봉우리로 방향·화각만 보정. 위치 추정, 독립 검증점 없음. 2% 정합 검증 미완료.",
+      "landmarks": [
+        {
+          "id": "Razor",
+          "position": [
+            385.87249999998517,
+            1149.8500000000001,
+            4524.727999999726
+          ],
+          "status": "SOTA 좌표·높이, 사진점 수작업 판독"
+        },
+        {
+          "id": "Prisojnik",
+          "position": [
+            -694.5704999999732,
+            1114.75,
+            3599.5439999998284
+          ],
+          "status": "SOTA 좌표·높이, 사진점 수작업 판독"
+        }
+      ]
+    },
+    "cameraTransform": {
+      "position": [
+        0,
+        1.8,
+        -63
+      ],
+      "quaternion": [
+        0.001600038178119918,
+        0.9978378085489881,
+        -0.06009399161657652,
+        0.026568023629328842
+      ],
+      "fov": 60.29036029228765,
+      "aspect": 1.4988290398126465
+    },
+    "calibration": {
+      "pose": {
+        "position": [
+          0,
+          1.8,
+          -63
+        ],
+        "yaw": -0.05323860821896879,
+        "pitch": 0.12030311150783277,
+        "fov": 60.29036029228765,
+        "aspect": 1.4988290398126465
+      },
+      "measurements": [
+        {
+          "id": "Razor",
+          "role": "fit",
+          "photo": {
+            "u": 0.42239583333333336,
+            "v": 0.38953942232630756
+          },
+          "render": {
+            "u": 0.4224992325296868,
+            "v": 0.3906760512646187
+          },
+          "visible": true,
+          "diagonalError": 0.0006366660287469489
+        },
+        {
+          "id": "Prisojnik",
+          "role": "fit",
+          "photo": {
+            "u": 0.5755208333333334,
+            "v": 0.351288056206089
+          },
+          "render": {
+            "u": 0.5753620300367025,
+            "v": 0.350159202594964
+          },
+          "visible": true,
+          "diagonalError": 0.0006402891487175897
+        }
+      ],
+      "fitRms": 0.0006384801587073425,
+      "independentCheckCount": 0,
+      "status": "fitted-not-surveyed",
+      "independentChecksWithin2Percent": false,
+      "evidence": {
+        "source": "https://kranjska-gora.si/wp-content/uploads/2020/08/F010464-jezero_jasna_tomo_jesenicnik_78-photo-l-1-1920x1281.jpg",
+        "dimensions": [
+          1920,
+          1281
+        ],
+        "captured": null,
+        "season": "summer, visual interpretation",
+        "coordinateSource": "https://www.sota.si/wp-content/uploads/2018/02/S5-ARM_1.10_151201.pdf",
+        "coordinateSourcePages": [
+          6,
+          18
+        ],
+        "coordinateUncertaintyMetres": 100,
+        "pixelUncertainty": 8,
+        "cameraPositionWorld": [
+          0,
+          1.8,
+          -63
+        ],
+        "cameraPositionStatus": "estimated; not recovered from EXIF or survey",
+        "observations": [
+          {
+            "id": "Razor",
+            "longitude": 13.7914,
+            "latitude": 46.4119,
+            "altitude": 2601,
+            "pixel": [
+              811,
+              499
+            ],
+            "role": "fit"
+          },
+          {
+            "id": "Prisojnik",
+            "longitude": 13.7697,
+            "latitude": 46.4247,
+            "altitude": 2547,
+            "pixel": [
+              1105,
+              450
+            ],
+            "role": "fit"
+          }
+        ],
+        "validation": "No held-out landmarks: fit residual must not be reported as independent 2% validation. Summit pixel identity is a manual interpretation.",
+        "sha256": "43bafedd4bad40949c806e68ebfb28f4caea2c3dc0e526a55d42796b1a75ca4d"
+      },
+      "loadedPhotoMatchesEvidence": false
+    },
+    "photoAspect": 1.4965753424657535,
+    "cameraCalibrated": false,
+    "status": "unverified",
+    "targetDiagonalError": 0.02,
+    "measurements": [
+      {
+        "id": "Razor",
+        "render": {
+          "u": 0.4224992325296868,
+          "v": 0.3906760512646187,
+          "visible": true
+        },
+        "photo": null,
+        "error": null
+      },
+      {
+        "id": "Prisojnik",
+        "render": {
+          "u": 0.5753620300367025,
+          "v": 0.350159202594964,
+          "visible": true
+        },
+        "photo": null,
+        "error": null
+      }
+    ]
+  }
+}

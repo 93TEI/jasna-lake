@@ -1,11 +1,11 @@
 import './style.css';
 import * as T from 'three';
 import { buildWorld, obstacles } from './world/scene';
-import { bridgeHeight } from './world/roads';
-import { terrainHeight } from './world/terrain';
+import { walkingHeight } from './world/walking';
+import { terrainHeight, terrainCoverage } from './world/terrain';
 import settlement from './world/settlement.json';
 import { Avatar } from './world/avatar';
-import { buildingAt, canWalk, isWater, onPier, shoreline } from './world/geography';
+import { buildingAt, canWalk, isWater, onPier, shoreline, waterBodies, waterHeight } from './world/geography';
 import { Fishing, RARITIES, RARITY_INFO, rarityForWait, type CatchRecord } from './core/fishing';
 import { loadRecords, saveRecords } from './core/storage';
 
@@ -52,9 +52,11 @@ const fishing=new Fishing();
 let renderer:T.WebGLRenderer;
 try{renderer=new T.WebGLRenderer({canvas:$<HTMLCanvasElement>('world'),antialias:true,powerPreference:'high-performance'});}catch{app.innerHTML='<div class="error"><h1>호수를 열 수 없어요</h1><p>이 브라우저에서 WebGL을 사용할 수 없습니다. 브라우저의 하드웨어 가속을 켜거나 최신 Chrome 또는 Safari에서 다시 열어 주세요.</p></div>';throw new Error('WebGL unavailable');}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,window.innerWidth<760?1.5:1.8));renderer.setSize(window.innerWidth,window.innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-const {scene,water,updateVegetation}=await buildWorld(renderer);
+const {scene,waters,updateVegetation}=await buildWorld(renderer);
 const camera=new T.PerspectiveCamera(53,window.innerWidth/window.innerHeight,.1,50000);
-const avatar=new Avatar(scene);
+const reference=import.meta.env.DEV? (await import('./dev/reference-panel')).setupReference():null;
+const walkthrough=import.meta.env.DEV?(await import('./dev/walkthrough')).setupWalkthrough(obstacles):null;
+const avatar=new Avatar(scene);if(reference)avatar.group.visible=false;
 let yaw=0,pitch=.14,distance=11;
 const target=new T.Vector3(),castTarget=new T.Vector3();
 const bobber=new T.Mesh(new T.SphereGeometry(.11,12,8),new T.MeshStandardMaterial({color:'#d86342',emissive:'#7e2716',emissiveIntensity:.2}));bobber.visible=false;scene.add(bobber);
@@ -73,12 +75,12 @@ function cast(v=defaultTarget()){
   if(fishing.phase==='result'){fishing.reset();return;}
   if(fishing.active)return;
   if(!validTarget(v)){toast('가까운 물을 바라본 뒤 던져 주세요.');return;}
-  castTarget.copy(v);avatar.group.rotation.y=Math.atan2(v.x-avatar.group.position.x,v.z-avatar.group.position.z);
+  castTarget.copy(v).setY(waterHeight(v.x,v.z)!+.12);avatar.group.rotation.y=Math.atan2(v.x-avatar.group.position.x,v.z-avatar.group.position.z);
   if(fishing.cast(true))keys.clear();
 }
 canvas.addEventListener('pointerdown',e=>{if(activePointer!==null)return;activePointer=e.pointerId;isDragging=true;dragX=e.clientX;dragY=e.clientY;dragDistance=0;pointerStart=performance.now();canvas.setPointerCapture(e.pointerId);canvas.focus();});
 canvas.addEventListener('pointermove',e=>{if(!isDragging||e.pointerId!==activePointer)return;const dx=e.clientX-dragX,dy=e.clientY-dragY;dragDistance+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.004;pitch=T.MathUtils.clamp(pitch+dy*.003,-.12,1.1);dragX=e.clientX;dragY=e.clientY;});
-canvas.addEventListener('pointerup',e=>{if(e.pointerId!==activePointer)return;isDragging=false;activePointer=null;if(dragDistance<7&&performance.now()-pointerStart<500){const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);const hit=new T.Vector3();if(ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),hit))cast(hit);}});
+canvas.addEventListener('pointerup',e=>{if(e.pointerId!==activePointer)return;isDragging=false;activePointer=null;if(dragDistance<7&&performance.now()-pointerStart<500){const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);const hit=new T.Vector3();for(const body of waterBodies){if(ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-body.height),hit)&&waterHeight(hit.x,hit.z)===body.height&&isWater(hit.x,hit.z)){cast(hit);break;}}}});
 canvas.addEventListener('pointercancel',()=>{isDragging=false;activePointer=null;});
 canvas.addEventListener('wheel',e=>{e.preventDefault();distance=T.MathUtils.clamp(distance+e.deltaY*.009,5,23);},{passive:false});
 window.addEventListener('keydown',e=>{if(modalOpen())return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','Escape'].includes(e.code))e.preventDefault();if(e.code==='KeyF'&&!e.repeat)cast();else if(e.code==='Escape'){if(!fishing.cancel())fishing.reset();}else keys.add(e.code);});
@@ -123,29 +125,30 @@ let last=performance.now(),frame=0,lastStatus='';const rodTip=new T.Vector3();
 function animate(){requestAnimationFrame(animate);const now=performance.now(),dt=Math.min((now-last)/1000,.05);last=now;if(document.hidden)return;fishing.tick();
   let forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)+moveY;
   let side=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+moveX;
-  const moving=!fishing.active&&!modalOpen()&&Math.hypot(forward,side)>.08;
+  const moving=!walkthrough&&!fishing.active&&!modalOpen()&&Math.hypot(forward,side)>.08;
   if(moving){const len=Math.max(1,Math.hypot(forward,side));forward/=len;side/=len;const dx=(-Math.sin(yaw)*forward-Math.cos(yaw)*side)*dt*4.8,dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4.8;const p=avatar.group.position;const allowed=(x:number,z:number)=>canWalk(x,z)&&!obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.3);if(allowed(p.x+dx,p.z))p.x+=dx;if(allowed(p.x,p.z+dz))p.z+=dz;avatar.group.rotation.y=Math.atan2(dx,dz);if(fishing.phase==='result')fishing.reset();}
-  const p=avatar.group.position;p.y=onPier(p.x,p.z)?.63:(bridgeHeight(p.x,p.z)??terrainHeight(p.x,p.z))-.04;avatar.animate(now,moving,fishing.phase);
+  if(walkthrough){const stop=walkthrough.sample(now);if(stop){avatar.group.position.x=stop.x;avatar.group.position.z=stop.z;yaw=stop.leg>=10?Math.PI:Math.atan2(stop.x,-stop.z+25);}}
+  const p=avatar.group.position;p.y=walkingHeight(p.x,p.z)-(onPier(p.x,p.z)?0:.04);avatar.animate(now,moving,fishing.phase);
   const camTarget=new T.Vector3(p.x,p.y+2.6,p.z);let clearDistance=distance;for(let d=1.5;d<distance;d+=.35){if(buildingAt(p.x+Math.sin(yaw)*Math.cos(pitch)*d,p.z-Math.cos(yaw)*Math.cos(pitch)*d,.3)&&camTarget.y+Math.sin(pitch)*d<terrainHeight(p.x+Math.sin(yaw)*Math.cos(pitch)*d,p.z-Math.cos(yaw)*Math.cos(pitch)*d)+8){clearDistance=Math.max(1.5,d-.4);break;}}camera.position.set(p.x+Math.sin(yaw)*Math.cos(pitch)*clearDistance,camTarget.y+Math.sin(pitch)*clearDistance,p.z-Math.cos(yaw)*Math.cos(pitch)*clearDistance);camera.lookAt(camTarget);
-  water.material.uniforms.time.value+=dt*.45;updateVegetation(now/1000);
-  const candidate=defaultTarget(),valid=validTarget(candidate);ring.visible=fishing.phase==='idle'&&valid;ring.position.set(candidate.x,.12,candidate.z);ring.scale.setScalar(1+Math.sin(now*.002)*.08);
+  for(const water of waters)water.material.uniforms.time.value+=dt*.45;updateVegetation(now/1000);
+  const candidate=defaultTarget(),valid=validTarget(candidate);ring.visible=fishing.phase==='idle'&&valid;ring.position.set(candidate.x,(waterHeight(candidate.x,candidate.z)??0)+.08,candidate.z);ring.scale.setScalar(1+Math.sin(now*.002)*.08);
   const status=fishing.phase==='idle'?(valid?'호수는 서두르지 않아요. 준비되면 던져 보세요.':'물가로 걸어가 가까운 물을 바라보세요.'):fishing.phase==='result'?'새로운 순간이 도감에 담겼어요.':'찌를 던진 자리에서 잠시 쉬어 가요.';
   if(status!==lastStatus){$('status').innerHTML=icon('leaf')+status;lastStatus=status;}
   const elapsed=Date.now()-fishing.startedAt;bobber.visible=line.visible=fishing.active;
   if(fishing.active){avatar.tip.getWorldPosition(rodTip);let f=1;
     if(fishing.phase==='casting'){f=Math.min(1,elapsed/fishing.config.castMs);bobber.position.lerpVectors(rodTip,castTarget,f);bobber.position.y+=Math.sin(f*Math.PI)*3;}
     else if(fishing.phase==='retrieving'){f=T.MathUtils.clamp((Date.now()-fishing.landedAt-fishing.waitMs)/fishing.config.retrieveMs,0,1);bobber.position.lerpVectors(castTarget,rodTip,f);bobber.position.y+=Math.sin(f*Math.PI)*1.4;}
-    else bobber.position.copy(castTarget).setY(.16+Math.sin(now*.006)*.045);
+    else bobber.position.copy(castTarget).setY(castTarget.y+Math.sin(now*.006)*.045);
     if(fishing.phase==='retrieving'){avatar.token.visible=true;avatar.token.position.copy(avatar.group.worldToLocal(bobber.position.clone()));avatar.token.rotation.z=now*.008;avatar.token.traverse(o=>{if(o instanceof T.Mesh)(o.material as T.MeshStandardMaterial).color.set(RARITY_INFO[rarityForWait(fishing.waitMs)].color);});}
     const pos=line.geometry.attributes.position;for(let i=0;i<25;i++){const t=i/24;pos.setXYZ(i,T.MathUtils.lerp(rodTip.x,bobber.position.x,t),T.MathUtils.lerp(rodTip.y,bobber.position.y,t)-Math.sin(t*Math.PI)*.35,T.MathUtils.lerp(rodTip.z,bobber.position.z,t));}pos.needsUpdate=true;
   }
-  ripples.forEach((r,i)=>{r.visible=fishing.phase==='waiting';if(r.visible){const f=((now*.00045+i/3)%1);r.position.set(castTarget.x,.09+i*.005,castTarget.z);r.scale.setScalar(.2+f*1.8);(r.material as T.MeshBasicMaterial).opacity=(1-f)*.38;}});
+  ripples.forEach((r,i)=>{r.visible=fishing.phase==='waiting';if(r.visible){const f=((now*.00045+i/3)%1);r.position.set(castTarget.x,castTarget.y-.07+i*.005,castTarget.z);r.scale.setScalar(.2+f*1.8);(r.material as T.MeshBasicMaterial).opacity=(1-f)*.38;}});
   if(fishing.phase==='waiting'){const elapsed=fishing.elapsedWait();const time=$('wait-time');if(time)time.textContent=(elapsed/1000).toFixed(1);const bar=document.querySelector<HTMLElement>('.progress i');if(bar)bar.style.transform=`scaleX(${elapsed/15000})`;}
   if(now>toastUntil)$('toast').classList.remove('visible');
-  if(frame++%5===0){drawMap();const place=document.querySelector('.place')!;place.innerHTML=`<span class="dot"></span> ${p.z<-90?'야스나 마을':p.x>65?'호숫가 산책길':p.z>12?'남쪽 호숫가':'북쪽 호숫가'} <span style="opacity:.5"> / </span> 나만의 산책`;}renderer.render(scene,camera);
+  if(frame++%5===0){drawMap();const place=document.querySelector('.place')!;place.innerHTML=`<span class="dot"></span> ${p.z<-90?'야스나 마을':p.x>65?'호숫가 산책길':p.z>12?'남쪽 호숫가':'북쪽 호숫가'} <span style="opacity:.5"> / </span> 나만의 산책`;}if(reference){const r=reference.frame.getBoundingClientRect();if(canvas.dataset.referenceSize!==`${Math.round(r.width)}x${Math.round(r.height)}`){renderer.setSize(Math.round(r.width),Math.round(r.height),false);canvas.dataset.referenceSize=`${Math.round(r.width)}x${Math.round(r.height)}`;}canvas.style.left=r.left+'px';canvas.style.top=r.top+'px';canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';renderer.render(scene,reference.camera);}else renderer.render(scene,camera);
   if(frame===1){$('loading').classList.add('done');if(loaded.recovered)toast('손상된 저장 기록을 복구했어요. 유효한 기록만 불러왔습니다.');else if(storageWarning)toast('저장을 사용할 수 없어 현재 세션에서만 기록됩니다.');}
 }
 animate();
 // Read-only development diagnostics for browser QA, excluded from the production build.
-if(import.meta.env.DEV)Object.defineProperty(window,'__jasna',{get:()=>({phase:fishing.phase,waitMs:fishing.waitMs,records:records.map(r=>({...r})),position:avatar.group.position.toArray(),target:defaultTarget().toArray(),validTarget:validTarget(defaultTarget()),emote:avatar.emote,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,buildings:settlement.buildings.length})});
+if(import.meta.env.DEV)Object.defineProperty(window,'__jasna',{get:()=>({walkthrough:walkthrough?.report(),terrainCoverage:{...terrainCoverage},reference:reference?.report(),phase:fishing.phase,waitMs:fishing.waitMs,records:records.map(r=>({...r})),position:avatar.group.position.toArray(),target:defaultTarget().toArray(),validTarget:validTarget(defaultTarget()),emote:avatar.emote,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,buildings:settlement.buildings.length})});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('그래픽 연결이 끊겼어요. 페이지를 새로고침해 주세요.');});
