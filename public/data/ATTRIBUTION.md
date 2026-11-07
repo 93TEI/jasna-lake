@@ -39,3 +39,11 @@ GURS DMR1 산악 범위 약 16.1×15.6km, 약 8m 샘플, CC BY 4.0. 결측·범�
 © OpenStreetMap contributors, ODbL. 원본 node 5409616022 v11의 좌표(46.4753115, 13.7828596)를 공통 0.65 축척으로 변환했다. https://www.openstreetmap.org/node/5409616022
 
 모델 형태 참고: Slovenia 관광청의 Zlatorog 사진 및 Kranjska Gora 관광청의 자연 암반 위 청동 산양 설명. 사진은 배포하지 않으며 모델 크기·방향은 사진 판독에 따른 근사다.
+
+## 보행교 확인 (2026-11-08)
+
+동상 남서쪽 해안 보행교: OpenStreetMap way 588561195 v3 (`bridge=yes`, `highway=footway`, `surface=wood`). 끝점 46.4751199, 13.7826844 및 46.4750489, 13.7826915. 목재 표면과 지도 중심선을 반영했으며 폭·판재 두께·접합부는 추정이다.
+https://www.openstreetmap.org/way/588561195
+
+두 호수 사이 연결교: 기존 지도 way 432833101의 끝점을 기준으로 모델·보행 판정을 통일했다. 별도로 겹쳐 생성하던 근사 다리는 제거했다. 높이와 난간 치수는 추정이다.
+https://www.openstreetmap.org/way/432833101

@@ -1,5 +1,6 @@
 import {CatmullRomCurve3, Vector3, CanvasTexture, LinearFilter, LinearMipmapLinearFilter} from 'three';
 import settlement from './settlement.json';
+import {streams} from './geography';
 import {terrainHeight} from './terrain';
 export type RoadPoint=readonly [number,number];
 export function smoothRoad(input:readonly RoadPoint[],spacing=.35,maxDeviation=.65):RoadPoint[]{
@@ -25,6 +26,16 @@ export function roadMask(){
  for(const r of roads.filter(r=>paved(r.kind)))draw(r,roadWidth(r.kind),'#ff0000');
  for(const r of roads.filter(r=>r.kind==='secondary'))draw(r,.09,'#ffffff',[1.5,3.5]);
  const tex=new CanvasTexture(c);tex.flipY=false;tex.minFilter=LinearMipmapLinearFilter;tex.magFilter=LinearFilter;tex.anisotropy=8;return tex;
+}
+
+/** Watercourses use the ground's exact triangles, preventing interpenetrating strips.
+ * Kept separate from the road mask so roads and bridge landings remain on top.
+ */
+export function streamMask(){
+ const c=document.createElement('canvas');c.width=innerWidth<760?2048:4096;c.height=Math.round(c.width*630/600);const ctx=c.getContext('2d')!;
+ ctx.scale(c.width/600,c.height/630);ctx.translate(300,350);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#fff';
+ for(const stream of streams){const points=stream.points.filter(p=>Math.abs(p[0])<290&&p[1]>-340&&p[1]<270);if(points.length<2)continue;ctx.lineWidth=stream.tags.waterway==='river'?5.2:1.4;ctx.beginPath();points.forEach(([x,z],i)=>i?ctx.lineTo(x,z):ctx.moveTo(x,z));ctx.stroke();}
+ const texture=new CanvasTexture(c);texture.flipY=false;texture.minFilter=LinearMipmapLinearFilter;texture.magFilter=LinearFilter;texture.anisotropy=8;return texture;
 }
 
 /** Identical smoothed centerline and height profile for rendered decks and walking. */

@@ -36,11 +36,14 @@ export const waterHeight=(x:number,z:number)=>waterBodyAt(x,z)?.height;
 /** Estimated bathymetry only; never used as measured terrain evidence. */
 export function lakeBedHeight(x:number,z:number){const body=waterBodyAt(x,z);return body?body.height-.22-Math.min(1,distanceToShore(x,z)/9)*2.1:undefined;}
 export const piers=pierData.piers;
-const footbridge={id:'connecting-bridge',x:37.15,z:1.7,w:9.3,d:3.4,rotation:0,height:.63,floating:false};
-export const walkableDecks=[...piers,footbridge];
+// One footprint for rendering, walking and fishing; OSM way 432833101.
+const connectingRoute=settlement.roads.find(r=>r.id==='432833101')!;
+const [bridgeStart,bridgeEnd]=[connectingRoute.points[0],connectingRoute.points.at(-1)!];
+export const connectingBridge={id:'connecting-bridge',x:(bridgeStart[0]+bridgeEnd[0])/2,z:(bridgeStart[1]+bridgeEnd[1])/2,w:Math.hypot(bridgeEnd[0]-bridgeStart[0],bridgeEnd[1]-bridgeStart[1]),d:1.35,rotation:Math.atan2(bridgeStart[1]-bridgeEnd[1],bridgeEnd[0]-bridgeStart[0]),height:.63,floating:false};
+export const walkableDecks=[...piers,connectingBridge];
 export function pierAt(x:number,z:number){return walkableDecks.find(p=>{const dx=x-p.x,dz=z-p.z,c=Math.cos(p.rotation),s=Math.sin(p.rotation);return Math.abs(dx*c-dz*s)<p.w/2&&Math.abs(dx*s+dz*c)<p.d/2;});}
 export const onPier=(x:number,z:number)=>pierAt(x,z)!==undefined;
-export function pierApproachAt(x:number,z:number){return walkableDecks.map(p=>{const dx=x-p.x,dz=z-p.z,c=Math.cos(p.rotation),s=Math.sin(p.rotation);return {pier:p,distance:Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.w/2),Math.max(0,Math.abs(dx*s+dz*c)-p.d/2))};}).find(p=>p.distance<.8);}
+export function pierApproachAt(x:number,z:number){for(const p of walkableDecks){const dx=x-p.x,dz=z-p.z;if(Math.abs(dx)>p.w/2+p.d/2+.8||Math.abs(dz)>p.w/2+p.d/2+.8)continue;const c=Math.cos(p.rotation),s=Math.sin(p.rotation),distance=Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.w/2),Math.max(0,Math.abs(dx*s+dz*c)-p.d/2));if(distance<.8)return {pier:p,distance};}return undefined;}
 export function isWater(x: number, z: number) { return waterBodyAt(x,z)!==undefined && !onPier(x, z); }
 export function canWalk(x: number, z: number) {
   return x > -160 && x < 195 && z > -215 && z < 155 && !buildingAt(x,z,.35) && (onPier(x, z) || (!inPolygon(x, z) && (distanceToShore(x, z) > .65 || !!pierApproachAt(x,z))));

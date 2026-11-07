@@ -30,7 +30,7 @@ describe('persistence',()=>{
 });
 describe('mapped shoreline collision',()=>{
   it('spawn is walkable and initial casting target is water',()=>{expect(canWalk(18,-60)).toBe(true);expect(isWater(18,-48)).toBe(true);});
-  it('blocks lake interior and world boundaries while supporting the pier',()=>{expect(inPolygon(0,-25)).toBe(true);expect(canWalk(0,-25)).toBe(false);expect(canWalk(-36.11,-18.57)).toBe(true);expect(isWater(-36.11,-18.57)).toBe(false);expect(canWalk(500,0)).toBe(false);expect(canWalk(37,1.7)).toBe(true);expect(isWater(37,1.7)).toBe(false);});
+  it('blocks lake interior and world boundaries while supporting the pier',()=>{expect(inPolygon(0,-25)).toBe(true);expect(canWalk(0,-25)).toBe(false);expect(canWalk(-36.11,-18.57)).toBe(true);expect(isWater(-36.11,-18.57)).toBe(false);expect(canWalk(500,0)).toBe(false);expect(canWalk(36.4615,-.419)).toBe(true);expect(isWater(36.4615,-.419)).toBe(false);});
 });
 
 describe('village collision',()=>{

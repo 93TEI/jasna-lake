@@ -1,4 +1,5 @@
-import {walkingHeight} from './walking';
+import {shoreSurfaceHeight,bankGeometry} from './shore-surface';
+import {spatialMeshes} from './spatial-mesh';
 import {statue} from './statue';
 import {assetTexture,batchStatic} from './environment';
 import * as T from 'three';
@@ -13,7 +14,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { Water } from 'three/addons/objects/Water.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildingAt, pierAt, walkableDecks, shoreline, streams, inPolygon, distanceToShore, piers, waterBodies, lakeBedHeight, roadDistance, type Point } from './geography';
+import { buildingAt, walkableDecks, shoreline, inPolygon, distanceToShore, waterBodies, lakeBedHeight, roadDistance, type Point } from './geography';
 
 function random(seed = 831) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const rng = random();
@@ -72,17 +73,14 @@ function shoreDetails(scene: T.Scene) {
   grass.count=count;scene.add(grass);
 }
 function facilities(scene: T.Group) {
-  for(const p of piers){
+  for(const p of walkableDecks){
     const deck=new T.Group();deck.position.set(p.x,0,p.z);deck.rotation.y=p.rotation;scene.add(deck);
-    for(let z=-p.d/2;z<p.d/2;z+=.28)box(deck,wood,0,p.height-.05,z,p.w,.22,.255);
-    if(!p.floating)for(const dx of [-p.w/2+.2,p.w/2-.2])for(const dz of [-p.d/2+.5,p.d/2-.5])box(deck,darkWood,dx,-.1,dz,.22,1.5,.22);
+    const count=Math.ceil(p.w/.28),spacing=p.w/count;
+    for(let i=0;i<count;i++)box(deck,wood,-p.w/2+(i+.5)*spacing,p.height-.11,0,spacing-.012,.22,p.d);
+    if(p.id==='connecting-bridge')for(const side of [-1,1]){const z=side*(p.d/2-.06);for(let x=-p.w/2+.2;x<p.w/2;x+=1.5)box(deck,darkWood,x,p.height+.5,z,.10,1,.10);box(deck,wood,0,p.height+1,z,p.w,.10,.10);}
+    if(!p.floating)for(const dx of [-p.w/2+.2,p.w/2-.2])for(const dz of [-p.d/2+.5,p.d/2-.5])box(deck,darkWood,dx,p.height-.22-.75,dz,.22,1.5,.22);
     else for(const x of [-p.w/2+.25,p.w/2-.25])box(deck,darkWood,x,p.height-.19,0,.22,.2,p.d);
   }
-  // Land-side dock aprons use the same height interpolation as walking.
-  for(const p of walkableDecks){const vertices:number[]=[],c=Math.cos(p.rotation),s=Math.sin(p.rotation),point=(x:number,z:number)=>({x:p.x+x*c+z*s,z:p.z-x*s+z*c});for(let x=-p.w/2-.8;x<p.w/2+.8;x+=.2)for(let z=-p.d/2-.8;z<p.d/2+.8;z+=.2){const q=[point(x,z),point(x+.2,z),point(x,z+.2),point(x+.2,z+.2)];if(q.some(v=>inPolygon(v.x,v.z))||q.every(v=>pierAt(v.x,v.z)))continue;for(const id of [0,2,1,1,2,3]){const v=q[id];vertices.push(v.x,walkingHeight(v.x,v.z)+.012,v.z);}}if(vertices.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();mesh(g,stone,scene).castShadow=false;}}
-  // The narrow water link remains open beneath this footbridge.
-  for(let x=32.5;x<41.8;x+=.27) box(scene,wood,x,.6,1.7,.25,.18,3.4);
-  for(const z of [0,3.4]) { for(const x of [33,36,39,41])box(scene,darkWood,x,1.12,z,.12,1.1,.12);box(scene,wood,37,1.6,z,8.5,.12,.12); }
   for (const [x,z,rot] of [[16,-65,-.4],[-48,-15,1.5],[51,44,-1.5],[23,123,3.2]]) {
     const group=new T.Group();group.position.set(x,terrainHeight(x,z)+.02,z);group.rotation.y=rot;scene.add(group);
     for(let j=0;j<3;j++)box(group,wood,0,.55,j*.2,2.5,.1,.17);
@@ -114,21 +112,19 @@ export async function buildWorld(renderer: T.WebGLRenderer) {
   await loadTerrain();obstacles.length=0;
   const scene=new T.Scene();scene.background=new T.Color('#a5c9d4');scene.fog=new T.FogExp2('#adc9d9',.00014);
   scene.add(new T.HemisphereLight('#d8e9ff','#6b7859',1.25));
-  const sun=new T.DirectionalLight('#fff1dd',2.6);sun.position.set(-250,260,180);sun.castShadow=true;sun.shadow.mapSize.set(innerWidth<760?2048:4096,innerWidth<760?2048:4096);Object.assign(sun.shadow.camera,{left:-200,right:200,top:250,bottom:-200,near:1,far:800});sun.shadow.bias=-.00006;sun.shadow.normalBias=.025;scene.add(sun);sun.target.position.set(0,0,20);scene.add(sun.target);
+  const sun=new T.DirectionalLight('#fff1dd',2.6);sun.position.set(-250,260,180);sun.castShadow=true;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;sun.shadow.mapSize.set(innerWidth<760?2048:4096,innerWidth<760?2048:4096);Object.assign(sun.shadow.camera,{left:-200,right:200,top:250,bottom:-200,near:1,far:800});sun.shadow.bias=-.00006;sun.shadow.normalBias=.025;scene.add(sun);sun.target.position.set(0,0,20);scene.add(sun.target);
   const sky=new Sky();sky.scale.setScalar(40000);sky.material.uniforms.turbidity.value=1.8;sky.material.uniforms.rayleigh.value=2.8;sky.material.uniforms.mieCoefficient.value=.004;sky.material.uniforms.mieDirectionalG.value=.82;sky.material.uniforms.sunPosition.value.copy(sun.position).normalize();detailSky(sky);scene.add(sky);
   const environment=new T.Scene();environment.add(sky.clone());const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(environment,.04,1,50000).texture;scene.environmentIntensity=.25;pmrem.dispose();
   buildTerrain(scene);
   const groundShape=new T.Shape([new T.Vector2(-300,-280),new T.Vector2(300,-280),new T.Vector2(300,350),new T.Vector2(-300,350)]);
   groundShape.holes.push(new T.Path(shoreline.map(p=>new T.Vector2(p[0],-p[1]))));
-  const gravel=surface('gravel-diff.jpg',.23);const groundGeo=new TessellateModifier(1.3,20).modify(new T.ShapeGeometry(groundShape));groundGeo.rotateX(-Math.PI/2);const groundPos=groundGeo.attributes.position;for(let i=0;i<groundPos.count;i++)groundPos.setY(i,terrainHeight(groundPos.getX(i),groundPos.getZ(i))+.015);groundGeo.computeVertexNormals();
-  const ground=mesh(groundGeo,shoreGround(),scene,0,0);ground.castShadow=false;
-  const bankVertices:number[]=[],bankUvs:number[]=[];
+  const gravel=surface('gravel-diff.jpg',.23);const groundGeo=new TessellateModifier(1.3,20).modify(new T.ShapeGeometry(groundShape));groundGeo.rotateX(-Math.PI/2);const groundPos=groundGeo.attributes.position;for(let i=0;i<groundPos.count;i++)groundPos.setY(i,shoreSurfaceHeight(groundPos.getX(i),groundPos.getZ(i))+.015);groundGeo.computeVertexNormals();
+  const ground=spatialMeshes(groundGeo,shoreGround());ground.name='shore-ground';scene.add(ground);
   // Shared miter vertices close the gaps between individually offset bank segments.
   const ring=shoreline.slice(0,-1),inner=ring.map((p,i)=>{const previous=ring[(i+ring.length-1)%ring.length],next=ring[(i+1)%ring.length];
     const normal=(a:Point,b:Point)=>{const n=new T.Vector2(-(b[1]-a[1]),b[0]-a[0]).normalize(),cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2;if(!inPolygon(cx+n.x*.1,cz+n.y*.1))n.negate();return n;};
     const a=normal(previous,p),b=normal(p,next),n=a.clone().add(b).normalize(),offset=Math.min(3,1.3/Math.max(.35,n.dot(b)));let x=p[0]+n.x*offset,z=p[1]+n.y*offset;if(!inPolygon(x,z)){x=p[0]+b.x*.25;z=p[1]+b.y*.25;}return [x,lakeBedHeight(x,z)??-.18,z];});
-  for(let i=0;i<ring.length;i++){const j=(i+1)%ring.length,a=ring[i],b=ring[j],pts=[[a[0],.335,a[1]],[b[0],.335,b[1]],inner[i],inner[j]];for(const id of [0,2,1,1,2,3]){bankVertices.push(...pts[id]);bankUvs.push(pts[id][0],pts[id][2]);}}
-  const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(bankVertices,3));bg.setAttribute('uv',new T.Float32BufferAttribute(bankUvs,2));bg.computeVertexNormals();mesh(bg,new T.MeshStandardMaterial({map:gravel,color:'#deded1',roughness:1,side:T.DoubleSide}),scene).castShadow=false;
+  mesh(bankGeometry(ring,inner),new T.MeshStandardMaterial({map:gravel,color:'#deded1',roughness:1,side:T.DoubleSide}),scene).castShadow=false;
 
   const bedGeo=new TessellateModifier(2,16).modify(flatShape(shoreline));const bp=bedGeo.attributes.position;for(let i=0;i<bp.count;i++)bp.setY(i,lakeBedHeight(bp.getX(i),bp.getZ(i))??-.18);bedGeo.computeVertexNormals();
   const bed=mesh(bedGeo,new T.MeshStandardMaterial({map:gravel,color:'#aab8a1',roughness:1}),scene);bed.castShadow=false;
@@ -151,8 +147,12 @@ export async function buildWorld(renderer: T.WebGLRenderer) {
       try{reflect(...args);lastTime=time;lastCamera=args[2];}finally{waters.forEach((w,i)=>w.visible=visible[i]);}
     };
   }
-  for(const stream of streams){const pts=stream.points.filter(p=>Math.abs(p[0])<290&&p[1]>-340&&p[1]<270);if(pts.length<2)continue;const vertices:number[]=[];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2)),width=stream.tags.waterway==='river'?2.6:.7;const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1;for(let j=0;j<n;j++){const quad=[];for(const t of [j/n,(j+1)/n])for(const side of [-1,1]){const x=T.MathUtils.lerp(a[0],b[0],t)-dz/len*width*side,z=T.MathUtils.lerp(a[1],b[1],t)+dx/len*width*side;quad.push([x,terrainHeight(x,z)+.025,z]);}for(const id of [0,2,1,1,2,3])vertices.push(...quad[id]);}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();mesh(g,new T.MeshStandardMaterial({color:'#7db9ad',roughness:.3,side:T.DoubleSide}),scene).castShadow=false;}
   buildSettlement(scene);const structures=new T.Group();facilities(structures);scene.add(batchStatic(structures));const updateVegetation=await buildVegetation(scene,obstacles);shoreDetails(scene);
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
-  return {scene,waters,sun,updateVegetation};
+  // The sun and map are fixed; the depth pass has no animated foliage displacement.
+  // Re-render at full resolution only when a dynamic caster changes, plus its final pose.
+  let previousDynamic=false;
+  const updateShadows=(dynamic:boolean)=>{if(dynamic||previousDynamic)sun.shadow.needsUpdate=true;previousDynamic=dynamic;};
+  scene.updateMatrixWorld(true);scene.traverse(object=>{object.matrixAutoUpdate=false;});
+  return {scene,waters,sun,updateVegetation,updateShadows};
 }
