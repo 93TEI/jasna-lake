@@ -11,14 +11,14 @@ export class Avatar {
   leftArm=new T.Group();rightArm=new T.Group();leftLeg=new T.Group();rightLeg=new T.Group();
   rod=new T.Group();tip=new T.Object3D();token=new T.Group();
   emote: 'greet'|'show'|null=null;emoteUntil=0;
-  constructor(scene:T.Scene){
-    const contact=new T.Mesh(new T.PlaneGeometry(1.25,.85),new T.MeshBasicMaterial({map:contactTexture(),transparent:true,opacity:.42,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=.065;this.group.add(contact);
+  constructor(scene:T.Scene,remoteColor?:string){
+    const contact=new T.Mesh(new T.PlaneGeometry(1.25,.85),new T.MeshBasicMaterial({map:contactTexture(),transparent:true,opacity:.42,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=.065;if(!remoteColor)this.group.add(contact);else{contact.geometry.dispose();contact.material.dispose();}
     const skin=material('#c99973'),shirt=material('#e6d9b5'),pants=material('#455854'),boots=material('#464139'),hair=material('#3f3429');
     const torso=mesh(new T.CapsuleGeometry(.27,.53,5,12),shirt,this.group,0,1.15,0);torso.scale.z=.75;
     mesh(new T.SphereGeometry(.23,16,12),skin,this.group,0,1.86,0);
     const hairCap=mesh(new T.SphereGeometry(.234,12,8,0,Math.PI*2,0,Math.PI*.55),hair,this.group,0,1.89,-.015);hairCap.rotation.x=-.12;
-    const brim=mesh(new T.CylinderGeometry(.36,.36,.045,24),material('#d7c69b'),this.group,0,2.05,.015);
-    brim.rotation.x=.07;mesh(new T.CylinderGeometry(.24,.27,.19,20),material('#d7c69b'),this.group,0,2.15,0);
+    const brim=mesh(new T.CylinderGeometry(.36,.36,.045,24),material(remoteColor??'#d7c69b'),this.group,0,2.05,.015);
+    brim.rotation.x=.07;mesh(new T.CylinderGeometry(.24,.27,.19,20),material(remoteColor??'#d7c69b'),this.group,0,2.15,0);
     mesh(new T.CylinderGeometry(.263,.271,.045,20),material('#665b42'),this.group,0,2.08,0);
     for(const x of [-.08,.08])mesh(new T.SphereGeometry(.019,6,6),hair,this.group,x,1.88,.208);
     const pack=mesh(new T.BoxGeometry(.42,.5,.22),material('#b1784d'),this.group,0,1.25,-.26);pack.geometry.translate(0,0,0);
@@ -37,6 +37,7 @@ export class Avatar {
     this.token.visible=false;this.group.add(this.token);scene.add(this.group);
     this.group.position.set(18,.37,-60);
   }
+  dispose(){this.group.removeFromParent();const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();this.group.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}
   setReward(id:string|null){if(this.token.userData.rewardId===id)return;this.token.children.forEach(disposeReward);this.token.clear();this.token.userData.rewardId=id;const reward=id?rewardById.get(id):undefined;this.token.scale.setScalar(reward?.tier==='very-rare'?2.5:1);if(reward)this.token.add(rewardArt(reward));}
   play(emote:'greet'|'show',now:number,rarity?:Rarity){this.emote=emote;this.emoteUntil=now+2800;}
   animate(time:number,moving:boolean,phase:Phase){

@@ -8,17 +8,28 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "test:browser": "node scripts/browser-qa.mjs"
+    "test:browser": "node scripts/browser-qa.mjs",
+    "server": "tsx server/index.ts",
+    "start": "tsx server/index.ts",
+    "test:multiplayer": "node scripts/multiplayer-qa.mjs",
+    "test:remote": "node scripts/remote-qa.mjs",
+    "test:load": "node scripts/load-qa.mjs"
   },
   "dependencies": {
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "ws": "^8.22.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
     "@types/node": "^26.6.6",
     "@types/three": "^0.180.0",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^7.1.12",
     "vitest": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
