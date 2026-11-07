@@ -1,15 +1,16 @@
+import {chooseReward,rewards,type Reward} from './rewards';
 /** Pure local simulation. Future network adapters can consume events without owning rendering. */
 export const RARITIES = ['common', 'uncommon', 'rare', 'very-rare'] as const;
 export type Rarity = typeof RARITIES[number];
 export const RARITY_INFO: Record<Rarity, { label: string; color: string; range: string }> = {
-  common: { label: '보통', color: '#b5c9bb', range: '5–8초' },
+  common: { label: '일반', color: '#b5c9bb', range: '약 60%' },
   uncommon: { label: '특별', color: '#96c9a4', range: '8–11초' },
-  rare: { label: '희귀', color: '#8ecce4', range: '11–13초' },
-  'very-rare': { label: '매우 희귀', color: '#dfbb79', range: '13–15초' },
+  rare: { label: '레어', color: '#8ecce4', range: '약 35%' },
+  'very-rare': { label: '신화', color: '#dfbb79', range: '약 5%' },
 };
 export interface Species { id: string; name: string; asset?: string; }
-// Intentionally empty. No species, biology or invented fish artwork in v0.1.
-export const speciesRegistry: ReadonlyMap<string, Species> = new Map();
+// Includes playful objects and mythical finds as well as fish.
+export const speciesRegistry: ReadonlyMap<string, Species> = new Map(rewards.map(r=>[r.id,r]));
 export interface CatchRecord { id: string; speciesId: null | string; rarity: Rarity; waitMs: number; caughtAt: number; }
 export type Phase = 'idle' | 'casting' | 'waiting' | 'retrieving' | 'result';
 export interface FishingConfig { minWait: number; maxWait: number; thresholds: readonly [number, number, number]; castMs: number; retrieveMs: number; }
@@ -34,6 +35,7 @@ export class Fishing {
   landedAt = 0;
   waitMs = 0;
   result: CatchRecord | null = null;
+  pendingReward:Reward|null=null;
   private listeners = new Set<(event: FishingEvent) => void>();
   private sequence = 0;
   constructor(private rng = Math.random, private now = Date.now, readonly config = DEFAULT_CONFIG, private makeId: () => string = createCatchId) {
@@ -47,6 +49,7 @@ export class Fishing {
     if (this.phase !== 'idle' || !targetIsWater) return false;
     this.sequence++;
     this.waitMs = sampleWait(this.rng, this.config);
+    this.pendingReward=chooseReward(this.waitMs,this.rng);
     this.startedAt = this.now();
     this.landedAt = this.startedAt + this.config.castMs;
     this.result = null;
@@ -58,7 +61,8 @@ export class Fishing {
     if (this.phase === 'casting' && time >= this.landedAt) this.transition('waiting');
     if (this.phase === 'waiting' && time >= this.landedAt + this.waitMs) this.transition('retrieving');
     if (this.phase === 'retrieving' && time >= this.landedAt + this.waitMs + this.config.retrieveMs) {
-      const record: CatchRecord = { id: `${this.makeId()}-${this.sequence}`, speciesId: null, rarity: rarityForWait(this.waitMs, this.config.thresholds), waitMs: this.waitMs, caughtAt: this.landedAt + this.waitMs + this.config.retrieveMs };
+      const reward=this.pendingReward!;
+      const record: CatchRecord = { id: `${this.makeId()}-${this.sequence}`, speciesId: reward.id, rarity: reward.tier, waitMs: this.waitMs, caughtAt: this.landedAt + this.waitMs + this.config.retrieveMs };
       this.result = record;
       // Commit state before notifying observers: repeated/resumed ticks cannot catch twice.
       this.phase = 'result';

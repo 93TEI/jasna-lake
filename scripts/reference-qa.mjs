@@ -7,12 +7,12 @@ const directory=`docs/screenshots/reference/${stage}`;await mkdir(directory,{rec
 try{
  for(const id of ['north','resort','link','ibex']){
   const page=await browser.newPage({viewport:{width:1800,height:1000}});page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
-  await page.goto('http://localhost:5173/?reference='+id);await page.locator('#loading.done').waitFor({timeout:120000});await page.waitForTimeout(1500);
+  await page.goto('http://localhost:5173/?reference='+id);await page.locator('#loading.done').waitFor({state:'attached',timeout:120000});const readyMs=await page.evaluate(()=>performance.now());await page.waitForTimeout(1500);
   await page.locator('#world').screenshot({path:`${directory}/${id}.png`});
   const performance=await page.evaluate(async()=>{const times=[];let last=globalThis.performance.now();for(let i=0;i<20;i++){await new Promise(requestAnimationFrame);const now=globalThis.performance.now();times.push(now-last);last=now;}return {meanFrameMs:times.reduce((a,b)=>a+b)/times.length,p95FrameMs:times.sort((a,b)=>a-b)[18]};});
-  report.views.push({...await page.evaluate(()=>window.__jasna),performance});
+  report.views.push({readyMs,...await page.evaluate(()=>window.__jasna),performance});
   if(id==='north'&&stage==='after'){
-   await page.locator('input[type=file]').setInputFiles('docs/screenshots/reference/before/north.png');await page.waitForFunction(()=>document.querySelector('#reference-panel img').naturalWidth>0);
+   await page.locator('input[type=file]').setInputFiles({name:'test-render.png',mimeType:'image/png',buffer:await page.locator('#world').screenshot()});await page.waitForFunction(()=>document.querySelector('#reference-panel img').naturalWidth>0);
    const photo=page.locator('.photo-frame canvas');await photo.click({position:{x:200,y:180}});
    const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'측정 JSON 저장'}).click();const download=await downloadPromise;const measured=JSON.parse(await readFile(await download.path(),'utf8'));
    assert.equal(measured.status,'unverified');assert.ok(Number.isFinite(measured.measurements[0].error));assert.equal(measured.cameraCalibrated,false);

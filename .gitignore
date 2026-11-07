@@ -3,3 +3,19 @@ dist/
 .DS_Store
 playwright-report/
 test-results/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+
+# Local reviews, screenshots, design notes and conversation records
+/docs/
+/.agents/
+/.codex/
+/AGENTS.md
+/HANDOFF.md
+/PLAN.md
+/NOTES.md
+/conversations/
+/transcripts/

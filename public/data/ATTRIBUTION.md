@@ -34,3 +34,8 @@ https://www.e-prostor.gov.si/en/access-to-geodetic-data/
 ## 2026-11-04 추가 자료
 
 GURS DMR1 산악 범위 약 16.1×15.6km, 약 8m 샘플, CC BY 4.0. 결측·범위 밖은 기존 Mapzen 자료 사용. GURS DOF025 정사영상에서 파생한 자갈·잔디 경계 포함(수작업 판독 근사). 출처: Geodetska uprava Republike Slovenije, https://www.e-prostor.gov.si/dostopi/javni-dostop/storitve/ . 정사영상 자체와 관광청·리조트 사진은 배포하지 않음. 촬영 시기·사진 정합은 미확인.
+# 산양 동상 위치 보정 (2026-11-07)
+
+© OpenStreetMap contributors, ODbL. 원본 node 5409616022 v11의 좌표(46.4753115, 13.7828596)를 공통 0.65 축척으로 변환했다. https://www.openstreetmap.org/node/5409616022
+
+모델 형태 참고: Slovenia 관광청의 Zlatorog 사진 및 Kranjska Gora 관광청의 자연 암반 위 청동 산양 설명. 사진은 배포하지 않으며 모델 크기·방향은 사진 판독에 따른 근사다.

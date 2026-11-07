@@ -1,9 +1,9 @@
-import {pierAt,canWalk,roadDistance} from './geography';
+import {pierAt,pierApproachAt,inPolygon,canWalk,roadDistance} from './geography';
 import {terrainHeight,elevation} from './terrain';
 import {altitudeToWorld} from './coordinates';
 import {bridgeHeight} from './roads';
 export type WalkPoint={x:number;z:number};
-export function walkingSurface(x:number,z:number){const pier=pierAt(x,z);if(pier)return {height:pier.height,kind:'pier' as const};const bridge=bridgeHeight(x,z);return bridge!==undefined?{height:bridge,kind:'bridge' as const}:{height:terrainHeight(x,z),kind:'terrain' as const};}
+export function walkingSurface(x:number,z:number){const pier=pierAt(x,z);if(pier)return {height:pier.height,kind:'pier' as const};const approach=pierApproachAt(x,z);if(approach&&!inPolygon(x,z)){const t=approach.distance/.8;return {height:approach.pier.height*(1-t)+terrainHeight(x,z)*t,kind:'pier-approach' as const};}const bridge=bridgeHeight(x,z);return bridge!==undefined?{height:bridge,kind:'bridge' as const}:{height:terrainHeight(x,z),kind:'terrain' as const};}
 export const walkingHeight=(x:number,z:number)=>walkingSurface(x,z).height;
 export function inspectWalkSegment(from:WalkPoint,to:WalkPoint){
  const distance=Math.hypot(to.x-from.x,to.z-from.z),count=Math.max(1,Math.ceil(distance/.05));
@@ -37,6 +37,8 @@ export function planWalkthrough(obstacles:readonly Obstacle[]=[]){
   while(heap.length){const entry=pop();if(entry.cost!==distance[entry.id])continue;if(entry.id===end.id)break;for(const next of adjacent(entry.id)){const value=entry.cost+next.cost;if(value>=distance[next.id])continue;distance[next.id]=value;previous[next.id]=entry.id;push({id:next.id,priority:value+heuristic(next.id),cost:value});}}
   if(previous[end.id]===-1){failures.push(leg);continue;}const path:number[]=[];for(let i=end.id;i!==start.id;i=previous[i])path.push(i);path.push(start.id);for(const id of path.reverse()){const p={...points[id],leg};if(route.length&&route.at(-1)!.x===p.x&&route.at(-1)!.z===p.z)continue;route.push(p);}
  }
- const steepSteps=route.slice(1).flatMap((p,i)=>{const a=route[i];return Math.abs(walkingHeight(p.x,p.z)-walkingHeight(a.x,a.z))>.5?[{leg:p.leg,...inspectWalkSegment(a,p)}]:[];});
- return {route,routeFailures:failures,snaps,steepSteps,method:'A*; mapped-path proximity and slope cost; sub-grid obstacle checks'};
+ const segments=route.slice(1).map((p,i)=>({leg:p.leg,...inspectWalkSegment(route[i],p)}));
+ const steepSteps=segments.filter(s=>s.delta>.5||s.possibleArtificialJump);
+ const surfaceAudit={segmentsChecked:segments.length,substepLimit:.05,possibleArtificialJumps:segments.filter(s=>s.possibleArtificialJump),maxAddedSubstep:Math.max(0,...segments.map(s=>s.maxAddedSubstep))};
+ return {route,surfaceAudit,routeFailures:failures,snaps,steepSteps,method:'A*; mapped-path proximity and slope cost; sub-grid obstacle checks'};
 }

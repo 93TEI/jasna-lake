@@ -35,6 +35,6 @@ export function bridgeDeckHeight(r:typeof bridgeRoutes[number],index:number){con
  return Math.max(linear,...[-1,0,1].map(side=>terrainHeight(p[0]-dz/len*half*side,p[1]+dx/len*half*side)+.09));}
 export function bridgeHeight(x:number,z:number):number|undefined{
  let nearest=Infinity,result:number|undefined;
- for(const r of bridgeRoutes){const points=r.smoothed,width=roadWidth(r.kind);for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[1]-a[1],length=dx*dx+dz*dz;if(length<.000001)continue;const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/length));const distance=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(distance>width/2||distance>=nearest)continue;nearest=distance;result=bridgeDeckHeight(r,i-1)*(1-t)+bridgeDeckHeight(r,i)*t;}}
+ for(const r of bridgeRoutes){const points=r.smoothed,width=roadWidth(r.kind);for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[1]-a[1],length=dx*dx+dz*dz;if(length<.000001)continue;const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/length));const distance=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(distance>width/2+.8||distance>=nearest)continue;nearest=distance;const deck=bridgeDeckHeight(r,i-1)*(1-t)+bridgeDeckHeight(r,i)*t,blend=Math.max(0,Math.min(1,(width/2+.8-distance)/.8));result=terrainHeight(x,z)*(1-blend)+deck*blend;}}
  return result;
 }

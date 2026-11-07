@@ -1,3 +1,5 @@
+import {rewardById} from '../core/rewards';
+import {rewardArt,disposeReward} from './reward-art';
 import * as T from 'three';
 import { contactTexture } from './architectural-textures';
 import { mesh, limb } from './scene';
@@ -35,15 +37,17 @@ export class Avatar {
     this.token.visible=false;this.group.add(this.token);scene.add(this.group);
     this.group.position.set(18,.37,-60);
   }
-  play(emote:'greet'|'show',now:number,rarity?:Rarity){this.emote=emote;this.emoteUntil=now+2800;if(rarity)this.token.traverse(o=>{if(o instanceof T.Mesh)(o.material as T.MeshStandardMaterial).color.set(RARITY_INFO[rarity].color);});}
+  setReward(id:string|null){if(this.token.userData.rewardId===id)return;this.token.children.forEach(disposeReward);this.token.clear();this.token.userData.rewardId=id;const reward=id?rewardById.get(id):undefined;this.token.scale.setScalar(reward?.tier==='very-rare'?2.5:1);if(reward)this.token.add(rewardArt(reward));}
+  play(emote:'greet'|'show',now:number,rarity?:Rarity){this.emote=emote;this.emoteUntil=now+2800;}
   animate(time:number,moving:boolean,phase:Phase){
-    const t=time/1000;this.leftLeg.rotation.x=moving?Math.sin(t*9)*.52:0;this.rightLeg.rotation.x=-this.leftLeg.rotation.x;
+    const t=time/1000;this.token.children.forEach(o=>o.userData.animate?.(t));this.leftLeg.rotation.x=moving?Math.sin(t*9)*.52:0;this.rightLeg.rotation.x=-this.leftLeg.rotation.x;
     this.leftArm.rotation.set(moving?-this.leftLeg.rotation.x*.6:.08,0,.1);this.rightArm.rotation.set(-.3,0,-.12);
     this.rod.rotation.x=phase==='casting'?-.8*Math.sin(t*6):phase==='retrieving'?-.5+Math.sin(t*12)*.09:-.1;
     this.rod.visible=true;this.token.visible=phase==='result';this.token.position.set(0,1.5,1.0);this.token.rotation.z=Math.sin(t*3)*.08;
     if(time>this.emoteUntil)this.emote=null;
     if(this.emote==='greet'){this.leftArm.rotation.z=2.5+Math.sin(t*12)*.25;this.leftArm.rotation.x=-.1;}
     if(this.emote==='show'){this.leftArm.rotation.x=-2.1;this.token.visible=true;this.token.position.set(-.35,2.05,.56);}
+    if(this.token.scale.x>1&&phase!=='retrieving')this.token.position.set(0,3.6,.7);
     if(phase==='retrieving')this.leftArm.rotation.x=-.7+Math.sin(t*14)*.2;
   }
 }

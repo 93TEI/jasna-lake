@@ -37,13 +37,13 @@ export const waterHeight=(x:number,z:number)=>waterBodyAt(x,z)?.height;
 export function lakeBedHeight(x:number,z:number){const body=waterBodyAt(x,z);return body?body.height-.22-Math.min(1,distanceToShore(x,z)/9)*2.1:undefined;}
 export const piers=pierData.piers;
 const footbridge={id:'connecting-bridge',x:37.15,z:1.7,w:9.3,d:3.4,rotation:0,height:.63,floating:false};
-const walkableDecks=[...piers,footbridge];
+export const walkableDecks=[...piers,footbridge];
 export function pierAt(x:number,z:number){return walkableDecks.find(p=>{const dx=x-p.x,dz=z-p.z,c=Math.cos(p.rotation),s=Math.sin(p.rotation);return Math.abs(dx*c-dz*s)<p.w/2&&Math.abs(dx*s+dz*c)<p.d/2;});}
 export const onPier=(x:number,z:number)=>pierAt(x,z)!==undefined;
-function nearPierApproach(x:number,z:number){return walkableDecks.some(p=>{const dx=x-p.x,dz=z-p.z,c=Math.cos(p.rotation),s=Math.sin(p.rotation);return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.w/2),Math.max(0,Math.abs(dx*s+dz*c)-p.d/2))<.8;});}
+export function pierApproachAt(x:number,z:number){return walkableDecks.map(p=>{const dx=x-p.x,dz=z-p.z,c=Math.cos(p.rotation),s=Math.sin(p.rotation);return {pier:p,distance:Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.w/2),Math.max(0,Math.abs(dx*s+dz*c)-p.d/2))};}).find(p=>p.distance<.8);}
 export function isWater(x: number, z: number) { return waterBodyAt(x,z)!==undefined && !onPier(x, z); }
 export function canWalk(x: number, z: number) {
-  return x > -160 && x < 195 && z > -215 && z < 155 && !buildingAt(x,z,.35) && (onPier(x, z) || (!inPolygon(x, z) && (distanceToShore(x, z) > .65 || nearPierApproach(x,z))));
+  return x > -160 && x < 195 && z > -215 && z < 155 && !buildingAt(x,z,.35) && (onPier(x, z) || (!inPolygon(x, z) && (distanceToShore(x, z) > .65 || !!pierApproachAt(x,z))));
 }
 
 export const detailedBuildingIds=new Set(['1248219231','1085623381','1085623382','1248219271']);

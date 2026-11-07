@@ -1,3 +1,4 @@
+import {rewardById,rewardTierForWait} from './rewards';
 import { RARITIES, rarityForWait, type CatchRecord } from './fishing';
 export const STORAGE_KEY = 'jasna.catches.v1';
 export interface StoragePort { getItem(key: string): string | null; setItem(key: string, value: string): void; }
@@ -5,7 +6,7 @@ export type LoadResult = { records: CatchRecord[]; recovered: boolean; unavailab
 export function isRecord(value: unknown): value is CatchRecord {
   if (!value || typeof value !== 'object') return false;
   const v = value as CatchRecord;
-  return typeof v.id === 'string' && v.id.length > 0 && v.id.length < 200 && (v.speciesId === null || typeof v.speciesId === 'string') && RARITIES.includes(v.rarity) && Number.isFinite(v.waitMs) && v.waitMs >= 5000 && v.waitMs <= 15000 && v.rarity === rarityForWait(v.waitMs) && Number.isFinite(v.caughtAt) && v.caughtAt >= 0;
+  return typeof v.id === 'string' && v.id.length > 0 && v.id.length < 200 && (v.speciesId === null || typeof v.speciesId === 'string') && RARITIES.includes(v.rarity) && Number.isFinite(v.waitMs) && v.waitMs >= 5000 && v.waitMs <= 15000 && (v.speciesId===null?v.rarity===rarityForWait(v.waitMs):rewardById.get(v.speciesId)?.tier===v.rarity&&v.rarity===rewardTierForWait(v.waitMs)) && Number.isFinite(v.caughtAt) && v.caughtAt >= 0;
 }
 export function loadRecords(storage: StoragePort): LoadResult {
   let raw: string | null;

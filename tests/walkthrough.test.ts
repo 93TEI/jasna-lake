@@ -1,11 +1,12 @@
 import {beforeAll,afterAll,it,expect,vi} from 'vitest';
-import {readFileSync,writeFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {loadTerrain,terrainHeight} from '../src/world/terrain';
-import {canWalk,onPier,piers,waterHeight} from '../src/world/geography';
-import {walkingHeight} from '../src/world/walking';
+import {canWalk,onPier,piers,walkableDecks,waterHeight} from '../src/world/geography';
+import {walkingHeight,inspectWalkSegment} from '../src/world/walking';
 import {bridgeHeight,bridgeRoutes,bridgeDeckHeight} from '../src/world/roads';
 beforeAll(async()=>{vi.stubGlobal('fetch',async(path:string)=>{const b=readFileSync('public'+path);return{ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}});await loadTerrain();});
 afterAll(()=>vi.unstubAllGlobals());
+mkdirSync('docs/calibration',{recursive:true});
 it('connects shore loop and village entrance on the walkable map; records terrain steps for review',()=>{
  const step=1.5,minX=-80,minZ=-150,w=110,h=190;
  const pos=(i:number)=>[minX+i%w*step,minZ+Math.floor(i/w)*step] as const;
@@ -17,3 +18,9 @@ it('connects shore loop and village entrance on the walkable map; records terrai
 });
 it('keeps bridge profile endpoint heights aligned and uses the same height for walking',()=>{for(const r of bridgeRoutes){if(!r.smoothed.length)continue;expect(bridgeDeckHeight(r,0)).toBeCloseTo(terrainHeight(...r.smoothed[0])+.06,6);expect(bridgeDeckHeight(r,r.smoothed.length-1)).toBeCloseTo(terrainHeight(...r.smoothed.at(-1)!)+.06,6);for(const i of [0,Math.floor(r.smoothed.length/2),r.smoothed.length-1]){const p=r.smoothed[i];expect(bridgeHeight(...p)).toBeCloseTo(bridgeDeckHeight(r,i),3);}}});
 it('keeps relocated piers walkable and above their water surface',()=>{for(const p of piers){expect(canWalk(p.x,p.z)).toBe(true);expect(waterHeight(p.x,p.z)).toBeLessThan(.63);}});
+
+it('checks every land-side dock boundary at 5cm substeps, including the central platform and connecting bridge',()=>{
+ const audit=[];
+ for(const p of walkableDecks){const c=Math.cos(p.rotation),s=Math.sin(p.rotation),point=(x:number,z:number)=>({x:p.x+x*c+z*s,z:p.z-x*s+z*c});for(const axis of ['x','z'])for(const sign of [-1,1])for(let t=-.4;t<=.4;t+=.2){const a=axis==='x'?point(sign*(p.w/2-.1),t*p.d):point(t*p.w,sign*(p.d/2-.1)),b=axis==='x'?point(sign*(p.w/2+.75),t*p.d):point(t*p.w,sign*(p.d/2+.75));if(!canWalk(b.x,b.z))continue;const segment=inspectWalkSegment(a,b);audit.push({id:p.id,...segment});expect(segment.possibleArtificialJump,JSON.stringify({id:p.id,a,b,segment})).toBe(false);}}
+ expect(new Set(audit.map(a=>a.id)).size).toBe(4);writeFileSync('docs/dock-access-audit.json',JSON.stringify({method:'All four deck rectangles; land-side boundary samples, <=5cm height substeps',samples:audit},null,2));
+});

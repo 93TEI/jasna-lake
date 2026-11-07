@@ -97,7 +97,9 @@ function mappedShoreBuilding(b:typeof settlement.buildings[number],root:T.Group)
  if(resort){
   const roofGeometry=createResortRoof(b.points.map(p=>[p[0],p[1]] as Point),base+h,rise),roofMaterial=roofMat.clone(),wallMaterial=timber.clone();roofMaterial.side=wallMaterial.side=T.DoubleSide;
   for(const geometry of roofGeometry.roofs)put(geometry,roofMaterial,root);put(roofGeometry.wall,wallMaterial,root);
-  for(const wing of resortRoofWings){const facade=new T.Group();facade.position.set(wing.front[0],base+h+.16,wing.front[1]);facade.rotation.y=Math.atan2(wing.front[0]-wing.back[0],wing.front[1]-wing.back[1]);root.add(facade);
+  for(const wing of resortRoofWings){
+    const balcony=new T.Group();balcony.position.set(wing.front[0],base+2.05,wing.front[1]);balcony.rotation.y=Math.atan2(wing.front[0]-wing.back[0],wing.front[1]-wing.back[1]);root.add(balcony);const span=wing.frontWidth*.83;box(balcony,timber,0,0,.62,span,.13,1.35);for(const y of [.13,.86])box(balcony,timber,0,y,1.23,span,.07,.07);for(let x=-span/2;x<=span/2;x+=.18)box(balcony,white,x,.5,1.23,.045,.72,.045);for(const x of [-span/2,span/2]){box(balcony,timber,x,.86,.62,.07,.07,1.3);box(balcony,timber,x,.45,1.23,.09,.9,.09);}
+    const facade=new T.Group();facade.position.set(wing.front[0],base+h+.16,wing.front[1]);facade.rotation.y=Math.atan2(wing.front[0]-wing.back[0],wing.front[1]-wing.back[1]);root.add(facade);
     const half=wing.frontWidth*.32,top=rise*.81;const shape=new T.Shape([new T.Vector2(-half,0),new T.Vector2(half,0),new T.Vector2(0,top)]);put(new T.ShapeGeometry(shape),glass,facade,0,0,.055);box(facade,trim,0,top/2,.09,.10,top,.12);box(facade,trim,0,.05,.09,half*2,.10,.12);
     for(const sign of [-1,1]){const beam=box(facade,trim,sign*half/2,top/2,.09,Math.hypot(half,top),.10,.12);beam.rotation.z=sign<0?Math.atan2(top,half):-Math.atan2(top,half);}
   }
@@ -114,7 +116,7 @@ function mappedShoreBuilding(b:typeof settlement.buildings[number],root:T.Group)
  if(resort||b.tags.amenity){const deck=new T.Group(),depth=resort?7:3.2,width=resort?b.width: b.width*.9;deck.position.set(0,0,b.depth/2+depth/2+.2);g.add(deck);terrace(deck,width,depth);
  // Supports and steps are construction approximations, not surveyed retaining works.
  for(const x of [-width/2+.3,width/2-.3])for(const z of [-depth/2+.3,depth/2-.3]){const localZ=deck.position.z+z,wx=b.x+x*c+localZ*s,wz=b.z-x*s+localZ*c,bottom=terrainHeight(wx,wz)-base;box(deck,stone,x,(bottom+.1)/2,z,.3,Math.max(.1,.1-bottom),.3);}
- const front=deck.position.z+depth/2,wx=b.x+front*s,wz=b.z+front*c,drop=Math.max(.1,base+.28-terrainHeight(wx,wz)),steps=Math.max(1,Math.ceil(drop/.16));for(let i=0;i<steps;i++){const top=.28-drop*(i+1)/steps;box(g,stone,0,top-.08,front+(i+.5)*.26,2.2,.16,.28);}}
+ const front=deck.position.z+depth/2,wx=b.x+front*s,wz=b.z+front*c,drop=Math.max(.1,base+.28-terrainHeight(wx,wz)),steps=Math.max(1,Math.ceil(drop/.16));for(let i=0;i<steps;i++){const top=.28-drop*(i+1)/steps;const localZ=front+(i+.5)*.26,wx=b.x+localZ*s,wz=b.z+localZ*c,bottom=Math.min(top-.08,terrainHeight(wx,wz)-base-.04);box(g,stone,0,(top+bottom)/2,localZ,2.2,top-bottom,.28);}}
 }
 export function buildSettlement(scene:T.Scene){const root=new T.Group();settlement.buildings.forEach((b,i)=>{if(b.tags.building==='roof'||b.id==='1119175864')return;if(detailedBuildingIds.has(b.id))mappedShoreBuilding(b,root);else chalet(b,root,i);});scene.add(batchStatic(root));buildRoads(scene);return settlement.buildings.length;}
 function buildRoads(scene:T.Scene){const root=new T.Group();
@@ -127,6 +129,11 @@ function buildRoads(scene:T.Scene){const root=new T.Group();
  const q=[edges[i-1][0],edges[i-1][1],edges[i][0],edges[i][1]];for(const k of [0,2,1,1,2,3])vertices.push(...q[k]);
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();put(g,bridgeMaterial,root);
+ // Narrow shoulders reconcile only the bridge edge with existing ground, without flattening the bank.
+ const apron:number[]=[];
+ for(const side of [-1,1]){const strip=points.map((point,i)=>{const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1;return [0,.4,.8].map(offset=>{const x=point[0]-dz/len*(width/2+offset)*side,z=point[1]+dx/len*(width/2+offset)*side;return [x,terrainHeight(x,z)*(offset/.8)+bridgeDeckHeight(r,i)*(1-offset/.8),z];});});for(let i=1;i<strip.length;i++)for(let j=0;j<2;j++){const q=[strip[i-1][j],strip[i-1][j+1],strip[i][j],strip[i][j+1]];for(const k of [0,2,1,1,2,3])apron.push(...q[k]);}}
+ const ag=new T.BufferGeometry();ag.setAttribute('position',new T.Float32BufferAttribute(apron,3));ag.computeVertexNormals();put(ag,new T.MeshStandardMaterial({color:'#a4a294',roughness:1,side:T.DoubleSide}),root);
+
  }
  const rnd=seeded(23);for(const b of settlement.buildings){if(b.z>-70||b.tags.building==='garage'||rnd()>.24)continue;const pole=new T.Group();pole.position.set(b.x+b.width*.7,terrainHeight(b.x+b.width*.7,b.z+6),b.z+6);root.add(pole);put(new T.CylinderGeometry(.045,.08,3.6,7),black,pole,0,1.8,0);box(pole,black,0,3.6,0,.45,.12,.45);box(pole,light,0,3.49,0,.34,.1,.34);}
  scene.add(batchStatic(root));}

@@ -1,7 +1,8 @@
 import {it,expect} from 'vitest';
-import {writeFileSync} from 'node:fs';
+import {writeFileSync,mkdirSync} from 'node:fs';
 import {fitCamera,measureCamera,type CameraPose,type CameraObservation} from '../src/world/camera-fit';
 import {northCameraFit,northPhotoEvidence,northObservations} from '../src/world/north-camera';
+mkdirSync('docs/calibration',{recursive:true});
 it('recovers a known pose while keeping camera position fixed and checking unused points',()=>{
  const actual:CameraPose={position:[0,2,-20],yaw:.12,pitch:.08,fov:62,aspect:1.5};
  const points:CameraObservation[]=[[-100,40,800],[200,100,900],[30,65,400]].map((world,i)=>({id:String(i),world:world as [number,number,number],photo:{u:0,v:0},role:i===2?'check':'fit'}));
