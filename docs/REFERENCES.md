@@ -1,5 +1,9 @@
 # 야스나 호수: 참고 자료와 정확도
 
+현재 변경 사항은 [사진 기준 교정 기록](REPRODUCTION-REVIEW.md)을 우선 참조한다. 아래 초기 구현 설명 중 단일 수면·건물 주변 평탄화·산악 고도 범위는 이번 작업에서 변경되었다.
+
+추가 근거: [GURS 정사영상 목록](https://podatki.gov.si/dataset/ortofoto), [공식 WMS 안내](https://www.e-prostor.gov.si/dostopi/javni-dostop/storitve/). `SI.GURS.ZPDZ:DOF025`의 EPSG:4326 범위 13.782,46.4725,13.7852,46.476를 2026-11-04 조회했다. 촬영연도는 미상이다. 이미지 자체는 배포하지 않으며 수작업 판독 경계·요청 URL·해시는 `src/world/shore-zones.json`에 보관한다. 산악 고도 추가 범위·결측·파일 해시는 `docs/mountain-data-audit.json`에 기록했다.
+
 조사일: 2026-11-03~04. 게임은 실측 디지털 트윈이 아닌, 실제 장소를 바탕으로 만든 로컬 3D 탐험판이다.
 
 ## 장소와 사진

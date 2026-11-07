@@ -1,0 +1,435 @@
+{
+  "stage": "after",
+  "errors": [],
+  "views": [
+    {
+      "terrainCoverage": {
+        "mountainLoaded": true,
+        "missingPolicy": "Mapzen fallback"
+      },
+      "reference": {
+        "view": {
+          "id": "north",
+          "label": "북쪽 해안 → 남쪽 능선",
+          "position": [
+            0,
+            1.8,
+            -63
+          ],
+          "target": [
+            200,
+            370,
+            3600
+          ],
+          "fov": 59,
+          "aspect": 1.4988290398126465,
+          "source": "https://kranjska-gora.si/wp-content/uploads/2020/08/F010464-jezero_jasna_tomo_jesenicnik_78-photo-l-1-1920x1281.jpg",
+          "captured": "촬영일 미상 · 여름 · URL 등록 2020/08",
+          "evidence": "북쪽 해안 위치·방향·화각 추정. 사진 대응점 미확정.",
+          "landmarks": [
+            {
+              "id": "연결부",
+              "position": [
+                37,
+                0.6,
+                1.7
+              ],
+              "status": "OSM + 시설 높이 근사"
+            },
+            {
+              "id": "남쪽 해안",
+              "position": [
+                29,
+                0.32,
+                115.279
+              ],
+              "status": "OSM"
+            }
+          ]
+        },
+        "cameraTransform": {
+          "position": [
+            0,
+            1.8,
+            -63
+          ],
+          "quaternion": [
+            -0.0013633758133786424,
+            0.9983779872396976,
+            -0.049977648542360795,
+            -0.02723546305421991
+          ],
+          "fov": 59,
+          "aspect": 1.4988290398126465
+        },
+        "calibration": null,
+        "photoAspect": null,
+        "cameraCalibrated": false,
+        "status": "unverified",
+        "targetDiagonalError": 0.02,
+        "measurements": [
+          {
+            "id": "연결부",
+            "render": {
+              "u": 0.20221512863666657,
+              "v": 0.6048088222861026,
+              "visible": true
+            },
+            "photo": null,
+            "error": null
+          },
+          {
+            "id": "남쪽 해안",
+            "render": {
+              "u": 0.43647246466945255,
+              "v": 0.5960631933338851,
+              "visible": true
+            },
+            "photo": null,
+            "error": null
+          }
+        ]
+      },
+      "phase": "idle",
+      "waitMs": 0,
+      "records": [],
+      "position": [
+        18,
+        0.5769636945314404,
+        -60
+      ],
+      "target": [
+        18,
+        0.1,
+        -48
+      ],
+      "validTarget": true,
+      "emote": null,
+      "drawCalls": 404,
+      "triangles": 4803709,
+      "buildings": 123,
+      "performance": {
+        "meanFrameMs": 37.41000000014901,
+        "p95FrameMs": 40.099999994039536
+      }
+    },
+    {
+      "terrainCoverage": {
+        "mountainLoaded": true,
+        "missingPolicy": "Mapzen fallback"
+      },
+      "reference": {
+        "view": {
+          "id": "resort",
+          "label": "호수 건너편 → 리조트",
+          "position": [
+            -8,
+            1.8,
+            9
+          ],
+          "target": [
+            -6,
+            5,
+            -79
+          ],
+          "fov": 53,
+          "aspect": 1.5,
+          "source": "https://jasnaresort.com/en/",
+          "captured": "공식 갤러리 · 촬영일 미상",
+          "evidence": "대응 사진 및 화각 미확정. 지붕 기준점 높이는 근사.",
+          "landmarks": [
+            {
+              "id": "리조트 중앙",
+              "position": [
+                -6.23,
+                7,
+                -79.45
+              ],
+              "status": "OSM 평면 · 높이 근사"
+            }
+          ]
+        },
+        "cameraTransform": {
+          "position": [
+            -8,
+            1.8,
+            9
+          ],
+          "quaternion": [
+            0.018166950538971254,
+            -0.01135956072991787,
+            0.00020641596824758462,
+            0.9997704134853092
+          ],
+          "fov": 53,
+          "aspect": 1.5
+        },
+        "calibration": null,
+        "photoAspect": null,
+        "cameraCalibrated": false,
+        "status": "unverified",
+        "targetDiagonalError": 0.02,
+        "measurements": [
+          {
+            "id": "리조트 중앙",
+            "render": {
+              "u": 0.4981877034825071,
+              "v": 0.47755968017394873,
+              "visible": true
+            },
+            "photo": null,
+            "error": null
+          }
+        ]
+      },
+      "phase": "idle",
+      "waitMs": 0,
+      "records": [],
+      "position": [
+        18,
+        0.5769636945314404,
+        -60
+      ],
+      "target": [
+        18,
+        0.1,
+        -48
+      ],
+      "validTarget": true,
+      "emote": null,
+      "drawCalls": 119,
+      "triangles": 3186102,
+      "buildings": 123,
+      "performance": {
+        "meanFrameMs": 31.220000000298022,
+        "p95FrameMs": 51.5
+      }
+    },
+    {
+      "terrainCoverage": {
+        "mountainLoaded": true,
+        "missingPolicy": "Mapzen fallback"
+      },
+      "reference": {
+        "view": {
+          "id": "link",
+          "label": "연결 수로 · 전망대",
+          "position": [
+            27,
+            2.4,
+            -7
+          ],
+          "target": [
+            43,
+            2.6,
+            30
+          ],
+          "fov": 60,
+          "aspect": 1.5,
+          "source": "https://kranjska-gora.si/en/attractions/jasna-lake",
+          "captured": "촬영일 미상",
+          "evidence": "대응 사진·카메라 위치 미확정.",
+          "landmarks": [
+            {
+              "id": "연결부",
+              "position": [
+                37,
+                0.6,
+                1.7
+              ],
+              "status": "OSM + 시설 근사"
+            },
+            {
+              "id": "전망대",
+              "position": [
+                47,
+                5.5,
+                41
+              ],
+              "status": "시설 높이 근사"
+            }
+          ]
+        },
+        "cameraTransform": {
+          "position": [
+            27,
+            2.4,
+            -7
+          ],
+          "quaternion": [
+            -0.0005027354330536224,
+            0.97924594305539,
+            -0.00242919526408675,
+            -0.20266037914948512
+          ],
+          "fov": 60,
+          "aspect": 1.5
+        },
+        "calibration": null,
+        "photoAspect": null,
+        "cameraCalibrated": false,
+        "status": "unverified",
+        "targetDiagonalError": 0.02,
+        "measurements": [
+          {
+            "id": "연결부",
+            "render": {
+              "u": 0.22327515440268692,
+              "v": 0.6347959769567593,
+              "visible": true
+            },
+            "photo": null,
+            "error": null
+          },
+          {
+            "id": "전망대",
+            "render": {
+              "u": 0.5077105085804152,
+              "v": 0.4526776432146553,
+              "visible": true
+            },
+            "photo": null,
+            "error": null
+          }
+        ]
+      },
+      "phase": "idle",
+      "waitMs": 0,
+      "records": [],
+      "position": [
+        18,
+        0.5769636945314404,
+        -60
+      ],
+      "target": [
+        18,
+        0.1,
+        -48
+      ],
+      "validTarget": true,
+      "emote": null,
+      "drawCalls": 328,
+      "triangles": 4635847,
+      "buildings": 123,
+      "performance": {
+        "meanFrameMs": 39.53000000044703,
+        "p95FrameMs": 40.1000000089407
+      }
+    },
+    {
+      "terrainCoverage": {
+        "mountainLoaded": true,
+        "missingPolicy": "Mapzen fallback"
+      },
+      "reference": {
+        "view": {
+          "id": "ibex",
+          "label": "산양 · 북쪽 진입부",
+          "position": [
+            18,
+            2.1,
+            -71
+          ],
+          "target": [
+            10,
+            2,
+            -61
+          ],
+          "fov": 58,
+          "aspect": 1.5,
+          "source": "https://kranjska-gora.si/en/attractions/jasna-lake",
+          "captured": "촬영일 미상",
+          "evidence": "대응 사진·조형물 치수 미확정.",
+          "landmarks": [
+            {
+              "id": "산양 기단",
+              "position": [
+                11,
+                0.8,
+                -65
+              ],
+              "status": "위치·높이 근사"
+            },
+            {
+              "id": "북쪽 물가",
+              "position": [
+                0.946,
+                0.325,
+                -62.587
+              ],
+              "status": "OSM"
+            }
+          ]
+        },
+        "cameraTransform": {
+          "position": [
+            18,
+            2.1,
+            -71
+          ],
+          "quaternion": [
+            -0.0012923354315157226,
+            0.9436211271728913,
+            0.003684165370502544,
+            0.3310044186224971
+          ],
+          "fov": 58,
+          "aspect": 1.5
+        },
+        "calibration": null,
+        "photoAspect": null,
+        "cameraCalibrated": false,
+        "status": "unverified",
+        "targetDiagonalError": 0.02,
+        "measurements": [
+          {
+            "id": "산양 기단",
+            "render": {
+              "u": 0.6139247987300352,
+              "v": 0.6222762782932805,
+              "visible": true
+            },
+            "photo": null,
+            "error": null
+          },
+          {
+            "id": "북쪽 물가",
+            "render": {
+              "u": 0.781249092417311,
+              "v": 0.5858497517847232,
+              "visible": true
+            },
+            "photo": null,
+            "error": null
+          }
+        ]
+      },
+      "phase": "idle",
+      "waitMs": 0,
+      "records": [],
+      "position": [
+        18,
+        0.5769636945314404,
+        -60
+      ],
+      "target": [
+        18,
+        0.1,
+        -48
+      ],
+      "validTarget": true,
+      "emote": null,
+      "drawCalls": 322,
+      "triangles": 4470440,
+      "buildings": 123,
+      "performance": {
+        "meanFrameMs": 39.455000000447036,
+        "p95FrameMs": 41.70000000298023
+      }
+    }
+  ],
+  "checks": [
+    "Local image, landmark measurement, JSON download; unverified status retained",
+    "Mobile comparison layout retains aspect ratio without horizontal overflow"
+  ]
+}

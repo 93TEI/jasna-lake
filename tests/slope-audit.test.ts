@@ -1,0 +1,11 @@
+import {beforeAll,afterAll,it,expect,vi} from 'vitest';
+import {readFileSync,writeFileSync} from 'node:fs';
+import baseline from '../docs/walkthrough-baseline.json';
+import {loadTerrain} from '../src/world/terrain';
+import {walkingHeight,inspectWalkSegment,planWalkthrough} from '../src/world/walking';
+beforeAll(async()=>{vi.stubGlobal('fetch',async(path:string)=>{const b=readFileSync('public'+path);return{ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}});await loadTerrain();});afterAll(()=>vi.unstubAllGlobals());
+it('attributes the original 39 candidates to DEM slopes or surface corrections',()=>{
+ const candidates=baseline.result.steepSteps.map(p=>{const neighbors=[{x:p.x-1.5,z:p.z},{x:p.x+1.5,z:p.z},{x:p.x,z:p.z-1.5},{x:p.x,z:p.z+1.5}].map(from=>({from,residual:Math.abs(Math.abs(walkingHeight(from.x,from.z)-walkingHeight(p.x,p.z))-p.delta)})).sort((a,b)=>a.residual-b.residual);expect(neighbors[0].residual).toBeLessThan(.00001);return {leg:p.leg,baselineDelta:p.delta,fromReconstructed:true,possibleFromCount:neighbors.filter(n=>n.residual<.00001).length,...inspectWalkSegment(neighbors[0].from,p)};});
+ expect(candidates).toHaveLength(39);writeFileSync('docs/slope-audit.json',JSON.stringify({method:'Reconstructed cardinal predecessor from baseline delta; 5cm substeps; comparison with unmodified GURS elevation',candidates,counts:Object.fromEntries(['dem-slope','shore-reconciliation','constructed-surface'].map(kind=>[kind,candidates.filter(c=>c.classification===kind).length])),possibleArtificialJumps:candidates.filter(c=>c.possibleArtificialJump).length},null,2));
+});
+it('finds a continuous path-aware route without changing terrain',()=>{const before=walkingHeight(35.5,-94.5),plan=planWalkthrough();expect(plan.routeFailures).toEqual([]);expect(plan.route.length).toBeGreaterThan(500);expect(plan.steepSteps.every(s=>!s.possibleArtificialJump)).toBe(true);expect(walkingHeight(35.5,-94.5)).toBe(before);for(let i=1;i<plan.route.length;i++)expect(Math.hypot(plan.route[i].x-plan.route[i-1].x,plan.route[i].z-plan.route[i-1].z)).toBeLessThanOrEqual(1.501);writeFileSync('docs/walkthrough-path-audit.json',JSON.stringify({...plan,limitation:'Unit audit excludes scene tree/facility obstacles; browser audit includes them'},null,2));});

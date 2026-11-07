@@ -17,7 +17,7 @@ function detailedTree(pine:boolean){const wood:T.BufferGeometry[]=[],leaves:T.Bu
 export async function buildVegetation(scene:T.Scene,obstacles:{x:number;z:number;r:number}[]){
  const branch=await loadFirBranch();
  const positions:{x:number;y:number;z:number;s:number;type:number;near:boolean}[]=[];
- for(let i=0;i<650;i++){const x=(rnd()-.5)*580,z=rnd()*620-300;if(inPolygon(x,z)||distanceToShore(x,z)<4.7||buildingAt(x,z,4)||roadDistance(x,z)<4||((x+6)**2+(z+62)**2)<65)continue;if(z<-90&&rnd()>.3)continue;positions.push({x,y:terrainHeight(x,z),z,s:.95+rnd()*.8,type:rnd()<.68?1:0,near:true});obstacles.push({x,z,r:.24});}
+ for(let i=0;i<650;i++){const x=(rnd()-.5)*580,z=rnd()*620-300;if(obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+3)||inPolygon(x,z)||distanceToShore(x,z)<4.7||buildingAt(x,z,4)||roadDistance(x,z)<4||((x+6)**2+(z+62)**2)<65)continue;if(z<-90&&rnd()>.3)continue;positions.push({x,y:terrainHeight(x,z),z,s:.95+rnd()*.8,type:rnd()<.68?1:0,near:true});obstacles.push({x,z,r:.24});}
  for(let i=0;i<310000;i++){const near=i<275000,r=near?1500:5300,x=(rnd()-.5)*r*2,z=near?rnd()*4400-2450:rnd()*r*2-2100;if(Math.abs(x)<260&&z>-310&&z<270)continue;const altitude=elevation(x,z);if(altitude>1780||altitude<780)continue;const slope=Math.hypot(terrainHeight(x+15,z)-terrainHeight(x-15,z),terrainHeight(x,z+15)-terrainHeight(x,z-15))/30;if(slope>1.6)continue;positions.push({x,y:terrainHeight(x,z),z,s:1+rnd()*1.3,type:rnd()<(altitude<1100?.17:.04)?1:0,near:false});}
  const wind={value:0};
  for(let type=0;type<2;type++){

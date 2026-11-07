@@ -30,3 +30,7 @@ https://geohub.gov.si/image/rest/services/TEMELJNI_RASTRI/DMR1/ImageServer
 https://www.e-prostor.gov.si/en/access-to-geodetic-data/
 원래 1m 지형을 재투영·약 2m 샘플로 변환했다. 원 촬영연도는 확정하지 않았다.
 마을 전체 평탄화는 제거했다. 해안 접합부와 개별 건물 기초만 제한적으로 보정한다.
+
+## 2026-11-04 추가 자료
+
+GURS DMR1 산악 범위 약 16.1×15.6km, 약 8m 샘플, CC BY 4.0. 결측·범위 밖은 기존 Mapzen 자료 사용. GURS DOF025 정사영상에서 파생한 자갈·잔디 경계 포함(수작업 판독 근사). 출처: Geodetska uprava Republike Slovenije, https://www.e-prostor.gov.si/dostopi/javni-dostop/storitve/ . 정사영상 자체와 관광청·리조트 사진은 배포하지 않음. 촬영 시기·사진 정합은 미확인.

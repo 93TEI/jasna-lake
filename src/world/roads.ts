@@ -18,7 +18,7 @@ const paved=(kind:string)=>['secondary','residential','unclassified'].includes(k
  */
 export function roadMask(){
  const c=document.createElement('canvas');c.width=innerWidth<760?2048:4096;c.height=Math.round(c.width*630/600);const ctx=c.getContext('2d')!;const scale=c.width/600;ctx.scale(scale,scale);ctx.translate(300,350);ctx.lineCap='round';ctx.lineJoin='round';
- const roads=settlement.roads.map(r=>({...r,smoothed:smoothRoad(r.points.map(p=>[p[0],p[1]] as RoadPoint))}));
+ const roads=settlement.roads.filter(r=>r.bridge!=='yes').map(r=>({...r,smoothed:smoothRoad(r.points.map(p=>[p[0],p[1]] as RoadPoint))}));
  function draw(r:typeof roads[number],width:number,color:string,dash:number[]=[]){if(r.smoothed.length<2)return;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();r.smoothed.forEach(([x,z],i)=>i?ctx.lineTo(x,z):ctx.moveTo(x,z));ctx.stroke();}
  for(const r of roads.filter(r=>!paved(r.kind)))draw(r,roadWidth(r.kind),'#00ff00');
  for(const r of roads.filter(r=>paved(r.kind)))draw(r,roadWidth(r.kind)+.32,'#0000ff');
@@ -27,8 +27,14 @@ export function roadMask(){
  const tex=new CanvasTexture(c);tex.flipY=false;tex.minFilter=LinearMipmapLinearFilter;tex.magFilter=LinearFilter;tex.anisotropy=8;return tex;
 }
 
-/** Elevation of mapped bridge decks, shared with avatar grounding. */
+/** Identical smoothed centerline and height profile for rendered decks and walking. */
+export const bridgeRoutes=settlement.roads.filter(r=>r.bridge==='yes').map(r=>({...r,smoothed:smoothRoad(r.points.map(p=>[p[0],p[1]] as RoadPoint))}));
+export function bridgeDeckHeight(r:typeof bridgeRoutes[number],index:number){const points=r.smoothed,first=points[0],last=points.at(-1)!;let length=0,travelled=0;for(let i=1;i<points.length;i++){const d=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);length+=d;if(i<=index)travelled+=d;}const t=length?travelled/length:0,linear=terrainHeight(...first)*(1-t)+terrainHeight(...last)*t+.06;
+ if(index===0||index===points.length-1)return linear;
+ const p=points[index],a=points[index-1],b=points[index+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1,half=roadWidth(r.kind)/2;
+ return Math.max(linear,...[-1,0,1].map(side=>terrainHeight(p[0]-dz/len*half*side,p[1]+dx/len*half*side)+.09));}
 export function bridgeHeight(x:number,z:number):number|undefined{
- for(const r of settlement.roads){if(r.bridge!=='yes'||r.points.length<2)continue;const width=r.kind==='secondary'?4.6:1.35;
- for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],length=dx*dx+dz*dz;if(length<.001)continue;const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/length));if(Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)>width/2)continue;const first=r.points[0],last=r.points.at(-1)!;return Math.max(terrainHeight(first[0],first[1]),terrainHeight(last[0],last[1]))+.15;}}
+ let nearest=Infinity,result:number|undefined;
+ for(const r of bridgeRoutes){const points=r.smoothed,width=roadWidth(r.kind);for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[1]-a[1],length=dx*dx+dz*dz;if(length<.000001)continue;const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/length));const distance=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(distance>width/2||distance>=nearest)continue;nearest=distance;result=bridgeDeckHeight(r,i-1)*(1-t)+bridgeDeckHeight(r,i)*t;}}
+ return result;
 }

@@ -1,0 +1,14 @@
+{
+  "width": 2011,
+  "height": 1946,
+  "minX": -5158.133823222293,
+  "maxX": 5292.566823222333,
+  "minZ": -2563.339999999926,
+  "maxZ": 7550.660000000114,
+  "source": "GURS DMR1",
+  "sampleMetres": [
+    7.999005469915497,
+    8.000000000000034
+  ],
+  "encoding": "float32-le absolute metres; NaN=use previous DEM"
+}
