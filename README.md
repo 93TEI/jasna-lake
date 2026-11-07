@@ -23,7 +23,7 @@ npm start
 
 운영 서버 하나가 `dist/`와 WebSocket `/ws`, 상태 확인 `/health`를 제공합니다. 기본 포트는 3001이며 `PORT` 환경변수로 변경합니다. 서버 메모리에서 호수와 세션을 관리하므로 **단일 인스턴스**로 실행해야 합니다. 연결 해제 후 30초 동안 자리를 예약하고 낚시를 멈추며, 재접속하면 진행과 미확인 포획을 복구합니다. 서버 재시작은 진행 중 낚시를 취소합니다. 저장된 도감에는 영향이 없습니다.
 
-`npm run test:multiplayer`는 개발 서버와 실시간 서버가 실행 중일 때 31개 실제 WebSocket 연결과 독립 데스크톱·모바일 브라우저를 검사합니다. Chrome 실행 파일은 `PLAYWRIGHT_CHROMIUM_EXECUTABLE`로 지정합니다. `npm run test:load`는 30명 × 초당 10회 이동 부하를, `npm run test:remote`는 원격 모델과 신화 효과의 수명·자원 정리를 검사합니다. 기존 혼자 플레이 브라우저 검사는 `npm run test:browser`입니다. 이미지와 검사 보고서는 Git에서 제외된 `docs/`에만 저장합니다.
+`npm run test:multiplayer`는 개발 서버와 실시간 서버가 실행 중일 때 31개 실제 WebSocket 연결과 독립 데스크톱·모바일 브라우저를 검사합니다. Chrome 실행 파일은 `PLAYWRIGHT_CHROMIUM_EXECUTABLE`로 지정합니다. `npm run test:load`는 30명 × 초당 10회 이동 부하를, `npm run test:remote`는 원격 모델과 신화 효과의 수명·자원 정리를 검사합니다. 기존 혼자 플레이 브라우저 검사는 `npm run test:browser`입니다. `npm run test:map -- after`는 같은 해상도의 지도 시점별 프레임 시간과 그림자 캐시 픽셀 동일성을 검사합니다(`--mobile`은 모바일 화면 크기 에뮬레이션). 이미지와 검사 보고서는 Git에서 제외된 `docs/`에만 저장합니다.
 
 ## Render 배포
 

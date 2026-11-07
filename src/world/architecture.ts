@@ -122,17 +122,23 @@ export function buildSettlement(scene:T.Scene){const root=new T.Group();settleme
 function buildRoads(scene:T.Scene){const root=new T.Group();
  // Only true mapped bridges are separate geometry. Ordinary roads are part of the ground material.
  const bridgeMaterial=new T.MeshStandardMaterial({color:'#525b59',roughness:.9});
- for(const r of bridgeRoutes){const points=r.smoothed;if(points.length<2)continue;if(!points.some(p=>Math.abs(p[0])<290&&p[1]>-340&&p[1]<270))continue;
+ for(const r of bridgeRoutes){if(r.id==='432833101')continue;const points=r.smoothed;if(points.length<2)continue;if(!points.some(p=>Math.abs(p[0])<290&&p[1]>-340&&p[1]<270))continue;
  const width=roadWidth(r.kind);const vertices:number[]=[];
  const edges=points.map((point,i)=>{const previous=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)],dx=next[0]-previous[0],dz=next[1]-previous[1],length=Math.hypot(dx,dz)||1,h=bridgeDeckHeight(r,i);return [[point[0]-dz/length*width/2,h,point[1]+dx/length*width/2],[point[0]+dz/length*width/2,h,point[1]-dx/length*width/2]];});
  for(let i=1;i<points.length;i++){
  const q=[edges[i-1][0],edges[i-1][1],edges[i][0],edges[i][1]];for(const k of [0,2,1,1,2,3])vertices.push(...q[k]);
  }
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();put(g,bridgeMaterial,root);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();if(r.id==='588561195'){
+ // OSM way 588561195 v3 confirms surface=wood. Width, thickness and joints are estimates.
+ const deckMaterial=new T.MeshStandardMaterial({map:assetTexture('wood-diff.jpg',1),color:'#a38c68',roughness:.85});
+ for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),h0=bridgeDeckHeight(r,i-1),h1=bridgeDeckHeight(r,i);const plank=box(root,deckMaterial,(a[0]+b[0])/2,(h0+h1)/2-.055,(a[1]+b[1])/2,width,.11,Math.max(.01,length-.008));plank.rotation.y=Math.atan2(dx,dz);plank.rotation.x=-Math.atan2(h1-h0,length);}
+ g.dispose();
+ }else put(g,bridgeMaterial,root);
+ if(r.id==='588561195')continue;
  // Narrow shoulders reconcile only the bridge edge with existing ground, without flattening the bank.
  const apron:number[]=[];
  for(const side of [-1,1]){const strip=points.map((point,i)=>{const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1;return [0,.4,.8].map(offset=>{const x=point[0]-dz/len*(width/2+offset)*side,z=point[1]+dx/len*(width/2+offset)*side;return [x,terrainHeight(x,z)*(offset/.8)+bridgeDeckHeight(r,i)*(1-offset/.8),z];});});for(let i=1;i<strip.length;i++)for(let j=0;j<2;j++){const q=[strip[i-1][j],strip[i-1][j+1],strip[i][j],strip[i][j+1]];for(const k of [0,2,1,1,2,3])apron.push(...q[k]);}}
- const ag=new T.BufferGeometry();ag.setAttribute('position',new T.Float32BufferAttribute(apron,3));ag.computeVertexNormals();put(ag,new T.MeshStandardMaterial({color:'#a4a294',roughness:1,side:T.DoubleSide}),root);
+ const ag=new T.BufferGeometry();ag.setAttribute('position',new T.Float32BufferAttribute(apron,3));ag.computeVertexNormals();put(ag,new T.MeshStandardMaterial({color:'#a4a294',roughness:1,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),root);
 
  }
  const rnd=seeded(23);for(const b of settlement.buildings){if(b.z>-70||b.tags.building==='garage'||rnd()>.24)continue;const pole=new T.Group();pole.position.set(b.x+b.width*.7,terrainHeight(b.x+b.width*.7,b.z+6),b.z+6);root.add(pole);put(new T.CylinderGeometry(.045,.08,3.6,7),black,pole,0,1.8,0);box(pole,black,0,3.6,0,.45,.12,.45);box(pole,light,0,3.49,0,.34,.1,.34);}
