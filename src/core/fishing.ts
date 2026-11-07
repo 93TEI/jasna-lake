@@ -43,7 +43,7 @@ export class Fishing {
   }
   get active() { return this.phase === 'casting' || this.phase === 'waiting' || this.phase === 'retrieving'; }
   subscribe(listener: (event: FishingEvent) => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
-  private emit(event: FishingEvent) { for (const listener of this.listeners) listener(event); }
+  protected emit(event: FishingEvent) { for (const listener of this.listeners) listener(event); }
   private transition(phase: Phase) { this.phase = phase; this.emit({ type: 'phase', phase }); }
   cast(targetIsWater: boolean) {
     if (this.phase !== 'idle' || !targetIsWater) return false;
