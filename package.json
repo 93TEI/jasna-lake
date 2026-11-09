@@ -13,6 +13,7 @@
     "start": "tsx server/index.ts",
     "test:multiplayer": "node scripts/multiplayer-qa.mjs",
     "test:remote": "node scripts/remote-qa.mjs",
+    "test:avatars": "node scripts/avatar-render-qa.mjs",
     "test:load": "node scripts/load-qa.mjs",
     "test:map": "node scripts/map-performance-qa.mjs"
   },

@@ -2,7 +2,7 @@ import {rewardById} from '../core/rewards';
 import {rewardArt,disposeReward} from './reward-art';
 import * as T from 'three';
 import { contactTexture } from './architectural-textures';
-import { mesh, limb } from './scene';
+import { mesh, limb } from './primitives';
 import type { Phase, Rarity } from '../core/fishing';
 import { RARITY_INFO } from '../core/fishing';
 const material=(color:string)=>new T.MeshStandardMaterial({color,roughness:.8});
@@ -11,8 +11,9 @@ export class Avatar {
   leftArm=new T.Group();rightArm=new T.Group();leftLeg=new T.Group();rightLeg=new T.Group();
   rod=new T.Group();tip=new T.Object3D();token=new T.Group();
   emote: 'greet'|'show'|null=null;emoteUntil=0;
+  private contact?:T.Texture;
   constructor(scene:T.Scene,remoteColor?:string){
-    const contact=new T.Mesh(new T.PlaneGeometry(1.25,.85),new T.MeshBasicMaterial({map:contactTexture(),transparent:true,opacity:.42,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=.065;if(!remoteColor)this.group.add(contact);else{contact.geometry.dispose();contact.material.dispose();}
+    if(!remoteColor){this.contact=contactTexture();const contact=new T.Mesh(new T.PlaneGeometry(1.25,.85),new T.MeshBasicMaterial({map:this.contact,transparent:true,opacity:.42,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=.065;this.group.add(contact);}
     const skin=material('#c99973'),shirt=material('#e6d9b5'),pants=material('#455854'),boots=material('#464139'),hair=material('#3f3429');
     const torso=mesh(new T.CapsuleGeometry(.27,.53,5,12),shirt,this.group,0,1.15,0);torso.scale.z=.75;
     mesh(new T.SphereGeometry(.23,16,12),skin,this.group,0,1.86,0);
@@ -37,7 +38,7 @@ export class Avatar {
     this.token.visible=false;this.group.add(this.token);scene.add(this.group);
     this.group.position.set(18,.37,-60);
   }
-  dispose(){this.group.removeFromParent();const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();this.group.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}
+  dispose(){this.group.removeFromParent();disposeReward(this.group);this.contact?.dispose();}
   setReward(id:string|null){if(this.token.userData.rewardId===id)return;this.token.children.forEach(disposeReward);this.token.clear();this.token.userData.rewardId=id;const reward=id?rewardById.get(id):undefined;this.token.scale.setScalar(reward?.tier==='very-rare'?2.5:1);if(reward)this.token.add(rewardArt(reward));}
   play(emote:'greet'|'show',now:number,rarity?:Rarity){this.emote=emote;this.emoteUntil=now+2800;}
   animate(time:number,moving:boolean,phase:Phase){

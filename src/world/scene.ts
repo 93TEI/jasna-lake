@@ -1,3 +1,5 @@
+import {mesh,limb} from './primitives';
+export {mesh,limb} from './primitives';
 import {shoreSurfaceHeight,bankGeometry} from './shore-surface';
 import {spatialMeshes} from './spatial-mesh';
 import {statue} from './statue';
@@ -23,14 +25,7 @@ function surface(file: string, repeat: number, color = true) { const t=loader.lo
 const mat = (color: T.ColorRepresentation, roughness = .85) => new T.MeshStandardMaterial({ color, roughness });
 const wood = mat('#8c7653'), darkWood = mat('#4e4834'), stone = mat('#a6a69a'), bronze = new T.MeshStandardMaterial({ color: '#9b8659', metalness: .65, roughness: .45,envMapIntensity:1.4 });
 export const obstacles: { x: number; z: number; r: number }[] = [];
-export function mesh(geo: T.BufferGeometry, material: T.Material, parent: T.Object3D, x = 0, y = 0, z = 0) {
-  const m = new T.Mesh(geo, material); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
-}
 function box(parent: T.Object3D, material: T.Material, x: number, y: number, z: number, w: number, h: number, d: number) { return mesh(new T.BoxGeometry(w, h, d), material, parent, x, y, z); }
-export function limb(parent: T.Object3D, material: T.Material, a: T.Vector3, b: T.Vector3, r: number, r2 = r) {
-  const m = mesh(new T.CylinderGeometry(r2, r, a.distanceTo(b), 8), material, parent);
-  m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize()); return m;
-}
 function texture(kind: 'gravel' | 'normal') {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512;
   const c = canvas.getContext('2d')!;
